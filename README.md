@@ -690,15 +690,14 @@ The `examples/next` app demonstrates generating themes via a Next.js API route s
 
 ## Publishing (maintainers)
 
-Publishing is managed with **Changesets**.
+Publishing is **Changesets + GitHub Actions**, in two steps:
 
-- Create a changeset in your PR: `pnpm changeset`
-- Apply version bumps + changelogs: `pnpm changeset:version`
-- Publish (runs tests + builds first): `pnpm release`
+1. Commit a changeset (`pnpm changeset`) with the feature and merge to `main`. A green Release job here only opens the **Version Packages** PR — it does not publish.
+2. Merge that PR. The next Release job publishes to npm.
 
-For the full PR-driven + GitHub Actions workflow, see [docs/RELEASE.md](docs/RELEASE.md).
+Do not run `pnpm changeset:version` locally if you are using CI. Full checklist (Actions PR permission, `NPM_TOKEN` / `NODE_AUTH_TOKEN`, E404): [docs/RELEASE.md](docs/RELEASE.md).
 
-**Note:** You must be authenticated to npm (`npm login`) and have publish access to the `@themed.js` scope.
+Local one-off: `npm login` then `pnpm release` after applying versions. You must have publish access to the `@themed.js` scope.
 
 ## AI Agent Skills
 

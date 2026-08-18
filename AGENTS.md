@@ -99,5 +99,5 @@ To prevent FOUC, inject the initial CSS server-side:
 
 - **No test mocks for storage or DOM** — tests run under `happy-dom` which provides real implementations
 - **Single source of truth for skill content**: `skills/integrate-themed/skill.md`; `.claude/commands/integrate-themed.md` is a thin pointer
-- **Version bumps**: update `packages/*/package.json` individually; skill version in `skills/integrate-themed/manifest.json`, `skill.md` frontmatter, and `skills/index.json` are independent
+- **Version bumps**: packages use Changesets (`pnpm changeset`); do not edit `packages/*/package.json` versions by hand. See `docs/RELEASE.md`. Skill version in `skills/integrate-themed/manifest.json`, `skill.md` frontmatter, and `skills/index.json` is independent
 - **Biome** is the linter/formatter — run `pnpm biome check` before committing if linting is required
