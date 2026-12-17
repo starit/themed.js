@@ -1,20 +1,25 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
-  ThemeManager,
+  type AIOptions,
+  type CSSOptions,
+  type StorageOptions,
   type Theme,
   type ThemeChangedPayload,
-  type AIOptions,
-  type StorageOptions,
-  type CSSOptions,
+  ThemeManager,
   builtinThemes,
 } from '@themed.js/core';
-import { ThemeContext, AIThemeContext, type ThemeContextValue, type AIThemeContextValue } from './context';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AIThemeContext,
+  type AIThemeContextValue,
+  ThemeContext,
+  type ThemeContextValue,
+} from './context';
 
 /**
  * ThemeProvider props
  */
 export interface ThemeProviderProps {
-  children: React.ReactNode;
+  children: ReactNode;
   /** Default theme to apply */
   defaultTheme?: string;
   /** Initial themes to register */
@@ -67,7 +72,7 @@ export function ThemeProvider({
   const [initialized, setInitialized] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiError, setAiError] = useState<Error | null>(null);
-  const [aiConfigVersion, setAiConfigVersion] = useState(0);
+  const [modelInfo, setModelInfo] = useState(() => manager.getAIConfig());
 
   // Initialize manager
   useEffect(() => {
@@ -81,18 +86,20 @@ export function ThemeProvider({
     initManager();
 
     // Subscribe to events
-    const unsubChanged = manager.on('theme:changed', ({ theme, previousTheme }: ThemeChangedPayload) => {
-      setCurrentTheme(theme);
-      onThemeChange?.(theme, previousTheme);
-    });
+    const unsubChanged = manager.on(
+      'theme:changed',
+      ({ theme, previousTheme }: ThemeChangedPayload) => {
+        setCurrentTheme(theme);
+        onThemeChange?.(theme, previousTheme);
+      }
+    );
 
-    const unsubRegistered = manager.on('theme:registered', () => {
+    const syncRegistry = () => {
+      setCurrentTheme(manager.getActive());
       setAllThemes(manager.getAll());
-    });
-
-    const unsubUnregistered = manager.on('theme:unregistered', () => {
-      setAllThemes(manager.getAll());
-    });
+    };
+    const unsubRegistered = manager.on('theme:registered', syncRegistry);
+    const unsubUnregistered = manager.on('theme:unregistered', syncRegistry);
 
     return () => {
       unsubChanged();
@@ -108,9 +115,7 @@ export function ThemeProvider({
       setAiError(null);
 
       try {
-        const theme = await manager.generate(prompt, options);
-        setAllThemes(manager.getAll());
-        return theme;
+        return await manager.generate(prompt, options);
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         setAiError(err);
@@ -133,12 +138,10 @@ export function ThemeProvider({
       setAiError(null);
 
       try {
-        const theme = await manager.generate(instruction, {
+        return await manager.generate(instruction, {
           baseTheme: activeTheme,
           ...options,
         });
-        setAllThemes(manager.getAll());
-        return theme;
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         setAiError(err);
@@ -154,7 +157,7 @@ export function ThemeProvider({
     (options: AIOptions) => {
       manager.configureAI(options);
       setAiError(null);
-      setAiConfigVersion((v) => v + 1);
+      setModelInfo(manager.getAIConfig());
     },
     [manager]
   );
@@ -177,17 +180,15 @@ export function ThemeProvider({
       configureAI,
       isGenerating,
       error: aiError,
-      isConfigured: manager.getAIOrchestrator() !== null,
-      modelInfo: manager.getAIConfig(),
+      isConfigured: modelInfo !== null,
+      modelInfo,
     }),
-    [generate, adjust, configureAI, isGenerating, aiError, manager, aiConfigVersion]
+    [generate, adjust, configureAI, isGenerating, aiError, modelInfo]
   );
 
   return (
     <ThemeContext.Provider value={themeContextValue}>
-      <AIThemeContext.Provider value={aiContextValue}>
-        {children}
-      </AIThemeContext.Provider>
+      <AIThemeContext.Provider value={aiContextValue}>{children}</AIThemeContext.Provider>
     </ThemeContext.Provider>
   );
 }

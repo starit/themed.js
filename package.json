@@ -20,6 +20,7 @@
     "build:packages": "pnpm --filter \"./packages/*\" run build",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:browser": "playwright test --config tests/browser/playwright.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",
     "@changesets/cli": "^2.31.0",
+    "@playwright/test": "1.66.0",
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^2.0.0",
     "happy-dom": "^15.0.0",

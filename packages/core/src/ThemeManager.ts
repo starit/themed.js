@@ -1,18 +1,18 @@
-import type { Theme, ThemeInput, ThemeExportBundle } from './types/theme';
-import type { ThemeEventType, ThemeEventHandler } from './types/events';
-import type {
-  ThemeManagerOptions,
-  GenerateOptions,
-  AIOptions,
-  StorageOptions,
-  CSSOptions,
-} from './types/options';
-import { createTheme, isValidTheme } from './types/theme';
-import { EventBus } from './EventBus';
 import { CSSInjector } from './CSSInjector';
-import type { IAIThemeGenerator } from './ai/types';
+import { EventBus } from './EventBus';
 import { createAIOrchestrator } from './ai/createAIOrchestrator';
+import type { IAIThemeGenerator } from './ai/types';
 import { StorageManager } from './storage/StorageManager';
+import type { ThemeEventHandler, ThemeEventType } from './types/events';
+import type {
+  AIOptions,
+  CSSOptions,
+  GenerateOptions,
+  StorageOptions,
+  ThemeManagerOptions,
+} from './types/options';
+import type { Theme, ThemeExportBundle, ThemeInput } from './types/theme';
+import { createTheme, isValidTheme } from './types/theme';
 
 /**
  * Main theme manager class.
@@ -64,14 +64,19 @@ export class ThemeManager {
 
       // Register saved themes
       for (const theme of savedThemes) {
-        if (!this.themes.has(theme.id)) {
+        const configured = this.themes.get(theme.id);
+        if (!configured) {
           this.themes.set(theme.id, theme);
+        } else if (theme.custom !== undefined) {
+          // Keep the app's current tokens, including updates to built-in themes.
+          this.themes.set(theme.id, { ...configured, custom: theme.custom });
         }
       }
 
       // Apply saved theme if exists
-      if (savedThemeId && this.themes.has(savedThemeId)) {
-        await this.apply(savedThemeId);
+      const saved = savedThemeId && this.themes.get(savedThemeId);
+      if (saved) {
+        await this.activate(saved, false);
         this.initialized = true;
         return;
       }
@@ -108,22 +113,31 @@ export class ThemeManager {
    * Unregister a theme
    */
   unregister(themeId: string): boolean {
-    const exists = this.themes.has(themeId);
-    if (exists) {
-      this.themes.delete(themeId);
-      this.eventBus.emit('theme:unregistered', { themeId });
-
-      // If active theme was unregistered, clear it
-      if (this.activeTheme?.id === themeId) {
-        this.activeTheme = null;
-        this.cssInjector.clear();
-      }
+    if (!this.themes.delete(themeId)) return false;
+    if (this.activeTheme?.id === themeId) {
+      this.activeTheme = null;
+      this.cssInjector.clear();
     }
-    return exists;
+    if (this.autoStorage) {
+      this.autoStorage.removeTheme(themeId).catch(this.reportStorageError);
+    }
+    this.eventBus.emit('theme:unregistered', { themeId });
+    return true;
   }
 
+  private get autoStorage(): StorageManager | null {
+    return this.options.storage?.autoSave === false ? null : this.storageManager;
+  }
+
+  private reportStorageError = (error: unknown): void => {
+    this.eventBus.emit('theme:error', {
+      error: error instanceof Error ? error : new Error(String(error)),
+      context: 'storage',
+    });
+  };
+
   /**
-   * Update a theme's custom data. Does not emit theme:changed; call apply(themeId) after if you need UI to refresh.
+   * Replace the registered theme without switching themes or re-injecting CSS.
    */
   updateThemeCustom(themeId: string, custom: Record<string, unknown>): void {
     const theme = this.themes.get(themeId);
@@ -131,10 +145,13 @@ export class ThemeManager {
       throw new Error(`Theme not found: ${themeId}`);
     }
     const updated = { ...theme, custom };
-    this.themes.set(themeId, updated);
     if (this.activeTheme?.id === themeId) {
       this.activeTheme = updated;
     }
+    if (this.autoStorage) {
+      this.autoStorage.saveTheme(updated).catch(this.reportStorageError);
+    }
+    this.register(updated);
   }
 
   /**
@@ -145,19 +162,30 @@ export class ThemeManager {
     if (!theme) {
       throw new Error(`Theme not found: ${themeId}`);
     }
+    await this.activate(theme, true);
+  }
 
+  private async activate(theme: Theme, save: boolean): Promise<void> {
+    const { id } = theme;
+    if (!isValidTheme(theme)) throw new Error(`Invalid theme: ${id}`);
     const previousTheme = this.activeTheme;
+    this.cssInjector.inject(theme.tokens);
     this.activeTheme = theme;
 
-    // Inject CSS variables
-    this.cssInjector.inject(theme.tokens);
-
-    // Save to storage
-    if (this.storageManager && this.options.storage?.autoSave !== false) {
-      await this.storageManager.setActiveThemeId(themeId);
+    const storage = this.autoStorage;
+    if (save && storage) {
+      try {
+        if (theme.meta.source !== 'builtin') await storage.saveTheme(theme);
+        if (this.activeTheme === theme) await storage.setActiveThemeId(id);
+      } catch (error) {
+        // A failed write must not leave bindings out of sync with the applied CSS.
+        this.reportStorageError(error);
+      }
     }
 
-    this.eventBus.emit('theme:changed', { theme, previousTheme });
+    if (this.activeTheme === theme) {
+      this.eventBus.emit('theme:changed', { theme, previousTheme });
+    }
   }
 
   /**
@@ -165,7 +193,9 @@ export class ThemeManager {
    */
   async generate(prompt: string, options: GenerateOptions = {}): Promise<Theme> {
     if (!this.aiOrchestrator) {
-      throw new Error('AI is not configured. Please provide AI options when creating ThemeManager.');
+      throw new Error(
+        'AI is not configured. Please provide AI options when creating ThemeManager.'
+      );
     }
 
     this.eventBus.emit('theme:generating', { prompt });
@@ -191,17 +221,14 @@ export class ThemeManager {
         },
       };
 
-      // Register the generated theme
+      if (!isValidTheme(theme)) throw new Error('Invalid generated theme');
       this.register(theme);
 
-      // Auto-apply if requested
+      const save = options.autoSave !== false;
       if (options.autoApply !== false) {
-        await this.apply(theme.id);
-      }
-
-      // Auto-save if requested
-      if (options.autoSave !== false && this.storageManager) {
-        await this.storageManager.saveTheme(theme);
+        await this.activate(theme, save);
+      } else if (save && this.autoStorage) {
+        await this.autoStorage.saveTheme(theme);
       }
 
       const duration = Date.now() - startTime;
@@ -280,8 +307,7 @@ export class ThemeManager {
     const ai = this.currentAIOptions ?? this.options.ai;
     if (!ai || !this.aiOrchestrator) return null;
 
-    const provider =
-      typeof ai.provider === 'string' ? ai.provider : ai.provider.name;
+    const provider = typeof ai.provider === 'string' ? ai.provider : ai.provider.name;
     const model = 'model' in ai ? ai.model : undefined;
     return { provider, model };
   }
@@ -305,6 +331,7 @@ export class ThemeManager {
    * Configure storage options
    */
   configureStorage(options: StorageOptions): void {
+    this.options = { ...this.options, storage: options };
     this.storageManager = new StorageManager(options);
   }
 
@@ -397,11 +424,13 @@ export class ThemeManager {
       throw new Error('importThemes: expected an array or an exportThemes() bundle');
     }
 
-    return raw.map((item, i) => {
-      if (!isValidTheme(item)) throw new Error(`importThemes: item at index ${i} is not a valid Theme`);
-      this.register(item);
+    const themes = raw.map((item, i) => {
+      if (!isValidTheme(item))
+        throw new Error(`importThemes: item at index ${i} is not a valid Theme`);
       return item;
     });
+    this.registerMany(themes);
+    return themes;
   }
 
   /**

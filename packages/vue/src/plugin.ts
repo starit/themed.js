@@ -1,14 +1,14 @@
-import type { App } from 'vue';
-import { ref, shallowRef } from 'vue';
 import {
-  ThemeManager,
+  type AIOptions,
+  type CSSOptions,
+  type StorageOptions,
   type Theme,
   type ThemeChangedPayload,
-  type AIOptions,
-  type StorageOptions,
-  type CSSOptions,
+  ThemeManager,
   builtinThemes,
 } from '@themed.js/core';
+import type { App } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { THEMED_INJECTION_KEY, type ThemedInjection } from './keys';
 
 /**
@@ -82,13 +82,12 @@ export const themedPlugin = {
       theme.value = newTheme;
     });
 
-    manager.on('theme:registered', () => {
+    const syncRegistry = () => {
+      theme.value = manager.getActive();
       themes.value = manager.getAll();
-    });
-
-    manager.on('theme:unregistered', () => {
-      themes.value = manager.getAll();
-    });
+    };
+    manager.on('theme:registered', syncRegistry);
+    manager.on('theme:unregistered', syncRegistry);
 
     const configureAI = (options: AIOptions) => {
       manager.configureAI(options);

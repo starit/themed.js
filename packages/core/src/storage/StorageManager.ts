@@ -1,7 +1,7 @@
-import type { Theme } from '../types/theme';
 import type { StorageOptions, StorageType } from '../types/options';
-import { LocalStorageAdapter } from './LocalStorageAdapter';
+import type { Theme } from '../types/theme';
 import { IndexedDBAdapter } from './IndexedDBAdapter';
+import { LocalStorageAdapter } from './LocalStorageAdapter';
 
 /**
  * Unified storage manager that wraps different storage adapters
@@ -61,11 +61,7 @@ export class StorageManager {
    * Set the active theme ID
    */
   async setActiveThemeId(themeId: string): Promise<void> {
-    await this.init();
-
-    if (this.localStorage) {
-      this.localStorage.setActiveThemeId(themeId);
-    }
+    this.localStorage?.setActiveThemeId(themeId);
   }
 
   /**
@@ -90,10 +86,9 @@ export class StorageManager {
    * Save a theme
    */
   async saveTheme(theme: Theme): Promise<void> {
-    await this.init();
-
-    // Save to IndexedDB for full data
+    // Keep localStorage changes synchronous for updateThemeCustom/unregister.
     if (this.indexedDB) {
+      await this.init();
       await this.indexedDB.saveTheme(theme);
     } else if (this.localStorage) {
       // Fall back to localStorage
@@ -114,9 +109,9 @@ export class StorageManager {
    * Remove a theme
    */
   async removeTheme(themeId: string): Promise<void> {
-    await this.init();
-
+    this.localStorage?.clearActiveThemeId(themeId);
     if (this.indexedDB) {
+      await this.init();
       await this.indexedDB.removeTheme(themeId);
     } else if (this.localStorage) {
       this.localStorage.removeTheme(themeId);
@@ -174,10 +169,7 @@ export class StorageManager {
    * Export all data
    */
   async export(): Promise<{ activeThemeId: string | null; themes: Theme[] }> {
-    const [activeThemeId, themes] = await Promise.all([
-      this.getActiveThemeId(),
-      this.getThemes(),
-    ]);
+    const [activeThemeId, themes] = await Promise.all([this.getActiveThemeId(), this.getThemes()]);
 
     return { activeThemeId, themes };
   }

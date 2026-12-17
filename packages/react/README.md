@@ -77,11 +77,10 @@ Attach arbitrary JSON data to any theme, or co-generate it with AI.
 import { useTheme } from '@themed.js/react';
 
 function CustomDataEditor() {
-  const { theme, updateThemeCustom, apply } = useTheme();
+  const { theme, updateThemeCustom } = useTheme();
 
   const handleAttach = () => {
-    updateThemeCustom(theme.id, { brandName: 'Acme', tone: 'professional' });
-    apply(theme.id); // triggers re-render with updated theme
+    if (theme) updateThemeCustom(theme.id, { brandName: 'Acme', tone: 'professional' });
   };
 
   return (
@@ -153,7 +152,7 @@ The generated `theme.custom` will contain the AI-populated data.
 | `themes` | `Theme[]` | All registered themes |
 | `apply` | `(themeId: string) => Promise<void>` | Apply a theme by ID |
 | `register` | `(theme: Theme) => void` | Register a new theme |
-| `updateThemeCustom` | `(themeId: string, custom: Record<string, unknown>) => void` | Set custom data on a theme. Call `apply(themeId)` afterwards to propagate the change. |
+| `updateThemeCustom` | `(themeId: string, custom: Record<string, unknown>) => void` | Replace custom data and refresh consumers without switching themes. |
 
 ### useAITheme Returns
 

@@ -1,12 +1,65 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { PromptEngine } from '../ai/PromptEngine';
+import { builtinThemes } from '../themes';
+import type { ColorTokens } from '../types/tokens';
 import {
-  getContrastRatio,
-  meetsContrastRequirement,
-  getContrastLevel,
-  suggestTextColor,
   formatContrastRatio,
   generateContrastReport,
+  getContrastLevel,
+  getContrastRatio,
+  meetsContrastRequirement,
+  suggestTextColor,
 } from './contrast';
+
+describe('readable theme colors', () => {
+  function expectReadable(colors: ColorTokens) {
+    for (const text of [colors.textPrimary, colors.textSecondary]) {
+      expect(getContrastRatio(text, colors.background)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(text, colors.surface)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(getContrastRatio(colors.textInverse, colors.primary)).toBeGreaterThanOrEqual(4.5);
+  }
+
+  it.each(builtinThemes)('$id passes AA for body, secondary and button text', ({ tokens }) => {
+    expectReadable(tokens.colors);
+  });
+
+  it.each([
+    { background: '#101010' },
+    { background: '#eee', surface: '#fff', textPrimary: '#ddd', textSecondary: '#eee' },
+    { primary: '#777777', textInverse: '#ffffff' },
+    { primary: '#000', textInverse: '#111111', background: '#000', surface: '#fff' },
+  ])('repairs low contrast after filling missing AI colors: %o', (palette) => {
+    const { colors } = new PromptEngine().parseResponse(JSON.stringify({ colors: palette }));
+    expectReadable(colors);
+    expect(colors.background).toBe(palette.background ?? '#ffffff');
+  });
+
+  it('keeps accessible AI palettes unchanged', () => {
+    const engine = new PromptEngine();
+    for (const { tokens } of builtinThemes) {
+      expect(engine.parseResponse(JSON.stringify(tokens)).colors).toEqual(tokens.colors);
+    }
+  });
+
+  it('normalizes opaque RGB and HSL colors before checking contrast', () => {
+    const { colors } = new PromptEngine().parseResponse(
+      JSON.stringify({
+        colors: {
+          background: 'rgb(16, 16, 16)',
+          surface: 'hsl(0 0% 20%)',
+          primary: 'rgba(255, 255, 255, 1)',
+          textPrimary: 'black',
+          textInverse: 'white',
+        },
+      })
+    );
+    expect(colors.background).toBe('#101010');
+    expect(colors.surface).toBe('#333333');
+    expect(colors.primary).toBe('#ffffff');
+    expectReadable(colors);
+  });
+});
 
 describe('getContrastRatio', () => {
   it('returns 21 for maximum contrast (black on white)', () => {
@@ -70,12 +123,7 @@ describe('generateContrastReport', () => {
       background: '#ffffff',
       surface: '#f8fafc',
     };
-    const report = generateContrastReport(
-      colors,
-      ['textPrimary'],
-      ['background', 'surface'],
-      'AA'
-    );
+    const report = generateContrastReport(colors, ['textPrimary'], ['background', 'surface'], 'AA');
 
     expect(report).toHaveLength(2);
     expect(report[0]).toMatchObject({
@@ -89,12 +137,7 @@ describe('generateContrastReport', () => {
 
   it('skips missing color keys', () => {
     const colors = { textPrimary: '#1f2937', background: '#ffffff' };
-    const report = generateContrastReport(
-      colors,
-      ['textPrimary', 'missing'],
-      ['background'],
-      'AA'
-    );
+    const report = generateContrastReport(colors, ['textPrimary', 'missing'], ['background'], 'AA');
     expect(report).toHaveLength(1);
   });
 });

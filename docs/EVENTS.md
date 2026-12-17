@@ -32,7 +32,7 @@ Emitted after a theme is successfully applied (e.g. after `apply(themeId)`).
 
 ### `theme:registered`
 
-Emitted when a theme is registered (e.g. after `register(theme)` or when an AI-generated theme is registered).
+Emitted when a theme is registered or replaced, including `updateThemeCustom()`. Editing custom data does not emit `theme:changed`.
 
 | Payload field | Type     | Description                    |
 |---------------|----------|--------------------------------|
@@ -45,7 +45,7 @@ Emitted when a theme is registered (e.g. after `register(theme)` or when an AI-g
 
 ### `theme:unregistered`
 
-Emitted when a theme is removed (after `unregister(themeId)`).
+Emitted by `unregister(themeId)` after removing the theme and clearing its active state and CSS if selected. `getActive()` already reflects the new state inside listeners.
 
 | Payload field | Type     | Description                      |
 |---------------|----------|----------------------------------|

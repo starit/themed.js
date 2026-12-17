@@ -1,4 +1,12 @@
-import type { ThemeTokens } from './tokens';
+import {
+  type ThemeTokens,
+  defaultColorTokens,
+  defaultRadiusTokens,
+  defaultShadowTokens,
+  defaultSpacingTokens,
+  defaultTransitionTokens,
+  defaultTypographyTokens,
+} from './tokens';
 
 /**
  * Theme source type
@@ -81,24 +89,50 @@ export function createTheme(input: ThemeInput): Theme {
   };
 }
 
-/**
- * Validate a theme structure
- */
-export function isValidTheme(theme: unknown): theme is Theme {
-  if (typeof theme !== 'object' || theme === null) return false;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  const t = theme as Record<string, unknown>;
-  if (typeof t.id !== 'string' || !t.id) return false;
-  if (typeof t.name !== 'string' || !t.name) return false;
-  if (typeof t.tokens !== 'object' || t.tokens === null) return false;
+function nonEmpty(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
 
-  const tokens = t.tokens as Record<string, unknown>;
-  if (typeof tokens.colors !== 'object' || tokens.colors === null) return false;
-  if (typeof tokens.typography !== 'object' || tokens.typography === null) return false;
-
-  if (t.custom !== undefined && (typeof t.custom !== 'object' || t.custom === null || Array.isArray(t.custom))) {
-    return false;
+// Use the same required keys and value types as the defaults. TokenResolver
+// also emits extra keys, so check those values before passing them to CSS.
+function validGroup(value: unknown, defaults: object): boolean {
+  if (!isRecord(value)) return false;
+  for (const [key, example] of Object.entries(defaults)) {
+    if (typeof value[key] !== typeof example) return false;
   }
+  return Object.entries(value).every(
+    ([key, token]) =>
+      /^[\w-]+$/.test(key) &&
+      (Number.isFinite(token) || (nonEmpty(token) && !/[;{}<>]/.test(token)))
+  );
+}
 
-  return true;
+/** Validate imported and persisted theme data before registering it. */
+export function isValidTheme(theme: unknown): theme is Theme {
+  if (!isRecord(theme) || !nonEmpty(theme.id) || !nonEmpty(theme.name)) return false;
+  const { tokens, meta, custom, description } = theme;
+  if (description !== undefined && typeof description !== 'string') return false;
+  if (custom !== undefined && !isRecord(custom)) return false;
+  if (!isRecord(meta) || !nonEmpty(meta.version) || !Number.isFinite(meta.createdAt)) return false;
+  if (meta.source !== 'builtin' && meta.source !== 'user' && meta.source !== 'ai') return false;
+  if (meta.updatedAt !== undefined && !Number.isFinite(meta.updatedAt)) return false;
+  if (meta.aiPrompt !== undefined && typeof meta.aiPrompt !== 'string') return false;
+  if (meta.aiModel !== undefined && typeof meta.aiModel !== 'string') return false;
+  if (!isRecord(tokens) || !isRecord(tokens.typography)) return false;
+
+  const typography = tokens.typography;
+  return (
+    validGroup(tokens.colors, defaultColorTokens) &&
+    Object.entries(defaultTypographyTokens).every(([key, defaults]) =>
+      validGroup(typography[key], defaults)
+    ) &&
+    (tokens.spacing === undefined || validGroup(tokens.spacing, defaultSpacingTokens)) &&
+    (tokens.radius === undefined || validGroup(tokens.radius, defaultRadiusTokens)) &&
+    (tokens.shadow === undefined || validGroup(tokens.shadow, defaultShadowTokens)) &&
+    (tokens.transition === undefined || validGroup(tokens.transition, defaultTransitionTokens))
+  );
 }

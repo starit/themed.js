@@ -81,11 +81,10 @@ Attach arbitrary JSON data to any theme, or co-generate it with AI.
 <script setup>
 import { useTheme } from '@themed.js/vue';
 
-const { theme, updateThemeCustom, apply } = useTheme();
+const { theme, updateThemeCustom } = useTheme();
 
 function handleAttach(customData) {
-  updateThemeCustom(theme.value.id, customData);
-  apply(theme.value.id); // triggers re-render with updated theme
+  if (theme.value) updateThemeCustom(theme.value.id, customData);
 }
 </script>
 
@@ -150,7 +149,7 @@ The generated `theme.custom` will contain the AI-populated data.
 | `themes` | `ComputedRef<Theme[]>` | All registered themes |
 | `apply` | `(themeId: string) => Promise<void>` | Apply a theme by ID |
 | `register` | `(theme: Theme) => void` | Register a new theme |
-| `updateThemeCustom` | `(themeId: string, custom: Record<string, unknown>) => void` | Set custom data on a theme. Call `apply(themeId)` afterwards to propagate the change. |
+| `updateThemeCustom` | `(themeId: string, custom: Record<string, unknown>) => void` | Replace custom data and refresh consumers without switching themes. |
 
 ### useAITheme Returns
 

@@ -1,20 +1,23 @@
-import type { Message } from './providers/base';
 import type { Theme } from '../types/theme';
 import type {
-  ThemeTokens,
   ColorTokens,
-  TypographyTokens,
   RadiusTokens,
   ShadowTokens,
+  ThemeTokens,
+  TypographyTokens,
 } from '../types/tokens';
-import type { AIGenerateResult } from './types';
 import {
-  defaultTypographyTokens,
-  defaultSpacingTokens,
+  defaultColorTokens,
   defaultRadiusTokens,
   defaultShadowTokens,
+  defaultSpacingTokens,
   defaultTransitionTokens,
+  defaultTypographyTokens,
 } from '../types/tokens';
+import { hslToRgb, mix, rgbToHex } from '../utils/color';
+import { meetsContrastRequirement } from '../utils/contrast';
+import type { Message } from './providers/base';
+import type { AIGenerateResult } from './types';
 
 /**
  * System prompt for theme generation
@@ -38,7 +41,7 @@ The JSON must follow this exact structure:
     "textPrimary": "#hex",  // Main text color
     "textSecondary": "#hex",// Secondary text color
     "textDisabled": "#hex", // Disabled text color
-    "textInverse": "#hex",  // Text on dark/light backgrounds
+    "textInverse": "#hex",  // Button text on primary
     "border": "#hex",       // Default border color
     "borderLight": "#hex",  // Light border color
     "borderDark": "#hex"    // Dark border color
@@ -91,7 +94,7 @@ You MAY omit "radius" and "shadow"; if omitted, defaults will be used. When incl
 - shadow: use "none" or a valid CSS box-shadow string; affects flat vs elevated feel.
 
 Guidelines for color generation:
-1. Ensure sufficient contrast between text and background colors (WCAG AA compliance)
+1. Use opaque hex colors. Ensure at least 4.5:1 contrast for textPrimary and textSecondary on both background and surface, and textInverse on primary.
 2. Create a cohesive palette with harmonious colors
 3. Consider the mood and tone requested by the user
 4. Use appropriate colors for semantic states (error=red tones, success=green tones, etc.)
@@ -128,7 +131,10 @@ Additionally, if the user provides a "Custom structure" description, you MUST in
 
     return [
       { role: 'system', content: systemContent },
-      { role: 'user', content: `Generate a theme based on this description: "${userPrompt}"${customPart}` },
+      {
+        role: 'user',
+        content: `Generate a theme based on this description: "${userPrompt}"${customPart}`,
+      },
     ];
   }
 
@@ -218,7 +224,7 @@ Additionally, if the user provides a "Custom structure" description, you MUST in
     const obj = parsed as Record<string, unknown>;
 
     // Validate colors
-    if (!obj.colors || typeof obj.colors !== 'object') {
+    if (!obj.colors || typeof obj.colors !== 'object' || Array.isArray(obj.colors)) {
       throw new Error('Invalid theme tokens: missing or invalid colors');
     }
 
@@ -301,38 +307,77 @@ Additionally, if the user provides a "Custom structure" description, you MUST in
    * Normalize color tokens
    */
   private normalizeColors(colors: Record<string, unknown>): ColorTokens {
-    const requiredColors: (keyof ColorTokens)[] = [
-      'primary',
-      'secondary',
-      'accent',
-      'background',
-      'surface',
-      'error',
-      'warning',
-      'success',
-      'info',
-      'textPrimary',
-      'textSecondary',
-      'textDisabled',
-      'textInverse',
-      'border',
-      'borderLight',
-      'borderDark',
-    ];
-
-    const result: Partial<ColorTokens> = {};
-
-    for (const key of requiredColors) {
+    const result = { ...defaultColorTokens };
+    for (const key of Object.keys(result) as (keyof ColorTokens)[]) {
       const value = colors[key];
       if (typeof value === 'string' && this.isValidColor(value)) {
         result[key] = value;
-      } else {
-        // Generate fallback colors based on primary/background
-        result[key] = this.generateFallbackColor(key, colors);
       }
     }
 
-    return result as ColorTokens;
+    // Contrast calculations need opaque colors, not unresolved CSS values.
+    for (const key of [
+      'background',
+      'surface',
+      'primary',
+      'textPrimary',
+      'textSecondary',
+      'textInverse',
+    ] as const) {
+      result[key] = this.opaqueHex(result[key]) ?? defaultColorTokens[key];
+    }
+
+    // A light surface on a dark page (or vice versa) may have no common
+    // readable foreground. Prefer the requested page color in that case.
+    const backgrounds = [result.background, result.surface];
+    const canRead = (text: string) => backgrounds.every((bg) => meetsContrastRequirement(text, bg));
+    if (
+      !canRead('#000') &&
+      !canRead('#fff') &&
+      (!canRead(result.textPrimary) || !canRead(result.textSecondary))
+    ) {
+      result.surface = result.background;
+      backgrounds.pop();
+    }
+    result.textPrimary = this.readableText(result.textPrimary, backgrounds);
+    result.textSecondary = this.readableText(result.textSecondary, backgrounds);
+    result.textInverse = this.readableText(result.textInverse, [result.primary]);
+    return result;
+  }
+
+  /** Resolve common opaque model responses without depending on a browser CSS parser. */
+  private opaqueHex(value: string): string | undefined {
+    if (/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value)) return value;
+    if (/^#[\da-f]{6}ff$/i.test(value)) return value.slice(0, 7);
+    if (value.toLowerCase() === 'white') return '#ffffff';
+    if (value.toLowerCase() === 'black') return '#000000';
+    const match = /^(rgb|hsl)a?\(([^)]+)\)$/.exec(value);
+    if (!match) return;
+    const parts = match[2].trim().split(/[,\s]+/);
+    if (parts.length === 4 && (Number(parts[3]) === 1 || parts[3] === '100%')) parts.pop();
+    if (parts.length !== 3 || parts.some((p) => !/^\d+(\.\d+)?%?$/.test(p))) return;
+    if (match[1] === 'hsl') {
+      const [h, s, l] = parts.map(Number.parseFloat);
+      if (parts[0].endsWith('%') || !parts[1].endsWith('%') || !parts[2].endsWith('%')) return;
+      return rgbToHex(hslToRgb({ h: h % 360, s: Math.min(s, 100), l: Math.min(l, 100) }));
+    }
+    const [r, g, b] = parts.map((p) =>
+      p.endsWith('%') ? (Number.parseFloat(p) * 255) / 100 : Number(p)
+    );
+    return rgbToHex({ r, g, b });
+  }
+
+  private readableText(text: string, backgrounds: string[]): string {
+    const passes = (color: string) =>
+      backgrounds.every((bg) => meetsContrastRequirement(color, bg));
+    if (passes(text)) return text;
+    const target = passes('#000') ? '#000000' : '#ffffff';
+    // Preserve the hue as far as possible, with a guaranteed AA endpoint.
+    for (let weight = 5; weight < 100; weight += 5) {
+      const candidate = mix(text, target, weight);
+      if (passes(candidate)) return candidate;
+    }
+    return target;
   }
 
   /**
@@ -431,35 +476,5 @@ Additionally, if the user provides a "Custom structure" description, you MUST in
       return true;
     }
     return false;
-  }
-
-  /**
-   * Generate fallback color for missing tokens
-   */
-  private generateFallbackColor(
-    key: keyof ColorTokens,
-    _colors: Record<string, unknown>
-  ): string {
-    // Fallback color map
-    const fallbacks: Record<keyof ColorTokens, string> = {
-      primary: '#6366f1',
-      secondary: '#8b5cf6',
-      accent: '#f59e0b',
-      background: '#ffffff',
-      surface: '#f8fafc',
-      error: '#ef4444',
-      warning: '#f59e0b',
-      success: '#22c55e',
-      info: '#3b82f6',
-      textPrimary: '#1f2937',
-      textSecondary: '#6b7280',
-      textDisabled: '#9ca3af',
-      textInverse: '#ffffff',
-      border: '#e5e7eb',
-      borderLight: '#f3f4f6',
-      borderDark: '#d1d5db',
-    };
-
-    return fallbacks[key];
   }
 }

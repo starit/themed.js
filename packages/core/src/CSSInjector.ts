@@ -1,6 +1,6 @@
-import type { ThemeTokens } from './types/tokens';
-import type { CSSOptions } from './types/options';
 import { TokenResolver } from './TokenResolver';
+import type { CSSOptions } from './types/options';
+import type { ThemeTokens } from './types/tokens';
 
 /**
  * CSS injector for applying theme tokens to the DOM
@@ -58,8 +58,8 @@ export class CSSInjector {
     }
 
     // Clear inline styles from target
-    if (this.options.target) {
-      this.clearFromElement(this.options.target);
+    if (!this.options.useRoot) {
+      this.clearFromElement(this.options.target ?? document.documentElement);
     }
   }
 

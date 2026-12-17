@@ -65,8 +65,6 @@ themed.updateThemeCustom('my-theme', {
   brandName: 'Acme Corp',
   tone: 'professional',
 });
-// Call apply() to push the update to reactive consumers
-await themed.apply('my-theme');
 ```
 
 ### Create a theme with custom data
@@ -159,7 +157,7 @@ const themed = createThemed({
 |--------|-------------|
 | `register(theme)` | Register a single theme |
 | `registerMany(themes)` | Register multiple themes at once |
-| `unregister(themeId)` | Remove a theme by ID; returns `true` if found |
+| `unregister(themeId)` | Remove a theme and, with auto-save enabled, its stored copy. Returns `true` if found. |
 | `apply(themeId)` | Apply a theme — injects CSS variables and emits `theme:changed` |
 | `get(themeId)` | Get a theme by ID, or `undefined` |
 | `getAll()` | Get all registered themes |
@@ -170,7 +168,7 @@ const themed = createThemed({
 
 | Method | Description |
 |--------|-------------|
-| `updateThemeCustom(themeId, custom)` | Set (or replace) the `custom` field on a registered theme. Also updates the active-theme reference if the patched theme is currently active. Call `apply(themeId)` afterwards to emit `theme:changed` and trigger reactive updates. |
+| `updateThemeCustom(themeId, custom)` | Replace `custom`, notify registry subscribers and persist the edit when auto-save is enabled. Does not change the selection or reapply CSS. |
 
 #### AI generation
 

@@ -249,7 +249,6 @@ const handleAttachCustom = () => {
       return;
     }
     updateThemeCustom(theme.value.id, parsed as Record<string, unknown>);
-    apply(theme.value.id);
   } catch {
     customError.value = 'Invalid JSON';
   }

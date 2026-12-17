@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ThemeManager } from './ThemeManager';
-import { lightTheme, darkTheme } from './themes';
+import { darkTheme, lightTheme } from './themes';
 import { createTheme } from './types/theme';
 
 describe('ThemeManager', () => {
@@ -30,7 +30,9 @@ describe('ThemeManager', () => {
       });
       manager.register(custom);
       expect(manager.getAll()).toHaveLength(3);
-      expect(manager.get('custom')).toEqual(expect.objectContaining({ id: 'custom', name: 'Custom' }));
+      expect(manager.get('custom')).toEqual(
+        expect.objectContaining({ id: 'custom', name: 'Custom' })
+      );
     });
   });
 
@@ -51,6 +53,18 @@ describe('ThemeManager', () => {
 
     it('throws when applying unknown theme id', async () => {
       await expect(manager.apply('nonexistent')).rejects.toThrow('Theme not found');
+    });
+
+    it('does not switch state or CSS when a registered theme becomes invalid', async () => {
+      await manager.apply('dark');
+      const style = document.getElementById('themed-js-styles');
+      const css = style?.textContent;
+      const draft = structuredClone(lightTheme);
+      manager.register(draft);
+      Reflect.deleteProperty(draft.tokens.typography, 'fontSize');
+      await expect(manager.apply('light')).rejects.toThrow('Invalid theme');
+      expect(manager.getActive()).toBe(darkTheme);
+      expect(style?.textContent).toBe(css);
     });
   });
 
@@ -78,6 +92,16 @@ describe('ThemeManager', () => {
 
     it('unregister returns false for unknown id', () => {
       expect(manager.unregister('missing')).toBe(false);
+    });
+
+    it('clears the active state and CSS before notifying listeners', async () => {
+      await manager.apply('light');
+      const snapshots: unknown[] = [];
+      manager.on('theme:unregistered', () => {
+        snapshots.push(manager.getActive(), document.getElementById('themed-js-styles'));
+      });
+      manager.unregister('light');
+      expect(snapshots).toEqual([null, null]);
     });
   });
 
@@ -131,7 +155,21 @@ describe('ThemeManager', () => {
     });
 
     it('importTheme throws on invalid theme shape', () => {
-      expect(() => manager.importTheme('{"id":"x"}')).toThrow('importTheme: not a valid Theme object');
+      expect(() => manager.importTheme('{"id":"x"}')).toThrow(
+        'importTheme: not a valid Theme object'
+      );
+    });
+
+    it.each([
+      { typography: {} },
+      { colors: [] },
+      { colors: { ...lightTheme.tokens.colors, primary: 1 } },
+      { typography: { ...lightTheme.tokens.typography, fontWeight: { bold: '700' } } },
+      { radius: { sm: '1px' } },
+    ])('rejects incomplete or malformed token groups: %o', (invalid) => {
+      const json = JSON.stringify({ ...lightTheme, tokens: { ...lightTheme.tokens, ...invalid } });
+      expect(() => manager.importTheme(json)).toThrow('not a valid Theme');
+      expect(manager.get('light')).toBe(lightTheme);
     });
   });
 
@@ -181,9 +219,13 @@ describe('ThemeManager', () => {
       expect(() => manager.importThemes('"a string"')).toThrow('importThemes: expected an array');
     });
 
-    it('importThemes throws when an item is invalid', () => {
-      const json = JSON.stringify([lightTheme, { id: 'bad' }]);
+    it('validates the entire batch before changing the registry or emitting events', () => {
+      const registered: string[] = [];
+      manager.on('theme:registered', ({ theme }) => registered.push(theme.id));
+      const json = JSON.stringify([{ ...lightTheme, name: 'Changed' }, { id: 'bad' }]);
       expect(() => manager.importThemes(json)).toThrow('index 1 is not a valid Theme');
+      expect(manager.get('light')).toBe(lightTheme);
+      expect(registered).toEqual([]);
     });
   });
 

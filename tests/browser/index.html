@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Theme lifecycle test fixture</title>
+  <div id="app"></div>
+  <p id="body" style="color:var(--themed-color-text-primary);background:var(--themed-color-background)">Body</p>
+  <div id="card" style="color:var(--themed-color-text-secondary);background:var(--themed-color-surface)">Card</div>
+  <button id="primary" style="color:var(--themed-color-text-inverse);background:var(--themed-color-primary)">Primary</button>
+  <script type="module">
+    import { createThemed } from '@themed.js/core';
+    import { ThemeProvider, useTheme as useReactTheme } from '@themed.js/react';
+    import { themedPlugin, useTheme as useVueTheme } from '@themed.js/vue';
+    import { createElement } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { createApp, h } from 'vue';
+
+    const params = new URLSearchParams(location.search);
+    const host = document.querySelector('#app');
+    function render(el, api, theme, themes) {
+      return el('section', null, [
+        el('output', { key: 'active' }, theme?.id ?? 'none'),
+        el('span', { key: 'brand', id: 'brand' }, theme?.custom?.brand ?? '-'),
+        el('span', { key: 'list', id: 'list' }, themes.map(t => t.id).join(',')),
+        el('button', { key: 'apply', onClick: () => api.apply('dark') }, 'Switch'),
+        el('button', { key: 'edit', onClick: () => api.updateThemeCustom('dark', { brand: 'Edited' }) }, 'Edit'),
+        el('button', { key: 'remove', onClick: () => api.unregister('dark') }, 'Remove'),
+      ]);
+    }
+
+    if (params.get('framework') === 'react') {
+      function Consumer() {
+        const api = useReactTheme();
+        return api.initialized ? render(createElement, api, api.theme, api.themes) : null;
+      }
+      createRoot(host).render(createElement(ThemeProvider, null, createElement(Consumer)));
+    } else if (params.get('framework') === 'vue') {
+      createApp({
+        setup() {
+          const api = useVueTheme();
+          return () => api.initialized.value
+            ? render(h, api, api.theme.value, api.themes.value) : null;
+        },
+      }).use(themedPlugin).mount(host);
+    } else {
+      window.manager = createThemed({
+        storage: { type: params.get('storage') ?? 'localStorage' },
+        ai: {
+          provider: {
+            name: 'deterministic',
+            complete: async () => JSON.stringify({
+              colors: { background: '#101010' },
+              custom: { brand: 'Original' },
+            }),
+          },
+        },
+      });
+      await window.manager.init();
+      host.textContent = 'Ready';
+    }
+  </script>
+</html>

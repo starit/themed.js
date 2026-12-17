@@ -473,7 +473,6 @@ function ColorPreview() {
         return;
       }
       updateThemeCustom(theme.id, parsed as Record<string, unknown>);
-      apply(theme.id);
     } catch {
       setCustomError('Invalid JSON');
     }

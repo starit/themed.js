@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { CSSInjector } from './CSSInjector';
 import { lightTheme } from './themes';
 
@@ -45,6 +45,17 @@ describe('CSSInjector', () => {
 
       injector.clear();
       expect(document.getElementById('themed-js-styles')).toBeNull();
+    });
+
+    it('clears the default inline target when useRoot is disabled', () => {
+      const inline = new CSSInjector({ useRoot: false });
+      const style = document.documentElement.style;
+      inline.inject(lightTheme.tokens);
+      expect(style.getPropertyValue('--themed-color-primary')).toBe(
+        lightTheme.tokens.colors.primary
+      );
+      inline.clear();
+      expect(style.getPropertyValue('--themed-color-primary')).toBe('');
     });
   });
 

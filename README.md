@@ -18,7 +18,7 @@ Themed.js lets users generate personalized frontend themes from natural language
 - **Built-in Themes** — 8 themes included
 - **TypeScript** — full type definitions across all packages
 - **Persistent** — localStorage and IndexedDB, configurable
-- **WCAG** — color contrast utilities
+- **WCAG** — built-in and AI-generated themes target AA (4.5:1) for primary and secondary text on page and surface backgrounds, and inverse text on primary buttons
 
 ## Packages
 
@@ -168,25 +168,24 @@ themed.updateThemeCustom('my-theme', {
   tone: 'professional',
   audience: 'enterprise',
 });
-themed.apply('my-theme'); // triggers re-render in reactive frameworks
 ```
 
 ```tsx
 // React
-const { theme, updateThemeCustom, apply } = useTheme();
+const { theme, updateThemeCustom } = useTheme();
 
-updateThemeCustom(theme.id, { brandName: 'Acme', tone: 'friendly' });
-apply(theme.id);
+function attach() {
+  if (theme) updateThemeCustom(theme.id, { brandName: 'Acme', tone: 'friendly' });
+}
 ```
 
 ```vue
 <!-- Vue -->
 <script setup>
-const { theme, updateThemeCustom, apply } = useTheme();
+const { theme, updateThemeCustom } = useTheme();
 
 function attach(custom) {
-  updateThemeCustom(theme.value.id, custom);
-  apply(theme.value.id);
+  if (theme.value) updateThemeCustom(theme.value.id, custom);
 }
 </script>
 ```
@@ -226,7 +225,9 @@ console.log(theme.custom);
 // { "brandName": "...", "tone": "...", "audience": "...", ... }
 ```
 
-The `custom` field is included in export/import and persisted to storage automatically.
+`updateThemeCustom()` refreshes React and Vue consumers without switching themes. By default, edits are saved even for inactive themes. When a saved ID matches an app-provided or built-in theme, the current definition keeps its tokens and restores the saved `custom` data.
+
+With automatic saving enabled, `unregister()` also removes the saved copy and clears its selection. Built-in and app-provided definitions are registered again on startup. Set `storage.autoSave: false` for in-memory changes only.
 
 ## Theme Export / Import
 
@@ -269,7 +270,7 @@ input.addEventListener('change', async () => {
 });
 ```
 
-`importTheme` / `importThemes` validate the structure before registering and throw a descriptive error if the data is invalid or malformed.
+`importTheme` / `importThemes` validate metadata and nested token groups before registering anything. If any item is invalid, the entire batch is rejected. Applying an imported user or AI theme saves it by default.
 
 ---
 
@@ -439,7 +440,7 @@ themed.has(themeId);                 // Check if a theme is registered
 
 // Custom structured data
 themed.updateThemeCustom(themeId, custom);  // Set custom data on a theme
-// Note: call apply(themeId) afterwards to trigger reactive updates
+// React and Vue refresh automatically; no need to reapply the theme.
 
 // AI generation
 await themed.generate(prompt, options?);   // Generate a theme from a text prompt
@@ -573,7 +574,7 @@ interface StorageOptions {
   type?: 'localStorage' | 'indexedDB' | 'none';  // default: 'localStorage'
   prefix?: string;            // key prefix, default: 'themed'
   dbName?: string;            // IndexedDB database name
-  autoSave?: boolean;         // persist on apply(), default: true
+  autoSave?: boolean;         // persist selections, themes, edits and removals, default: true
   autoLoad?: boolean;         // restore last theme on init(), default: true
 }
 
@@ -677,12 +678,21 @@ pnpm build
 # Run tests
 pnpm test:run
 
+# Browser regressions (first run: install Chromium, or use local Chrome below)
+pnpm exec playwright install chromium
+pnpm test:browser
+
+# Alternatively, use an installed copy of Google Chrome
+PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
+
 # Start example apps
 cd examples/vanilla && pnpm dev  # Port 3000
 cd examples/react && pnpm dev   # Port 3001
 cd examples/vue && pnpm dev     # Port 3002
 cd examples/next && pnpm dev    # Port 3003
 ```
+
+The Playwright tests in `tests/browser` exercise imports, real reloads with localStorage and IndexedDB, React and Vue controls, and contrast calculated from browser-computed CSS. They use a fixed AI response and need no API key. To replay the same fixtures against a local commit with the same source layout, set `THEMED_TEST_REF` to its commit hash. This does not switch branches or change your working tree.
 
 ### Next.js example (server-side AI proxy)
 

@@ -52,6 +52,12 @@ export class LocalStorageAdapter {
     localStorage.setItem(this.keys.activeTheme, themeId);
   }
 
+  clearActiveThemeId(themeId: string): void {
+    if (this.getActiveThemeId() === themeId) {
+      localStorage.removeItem(this.keys.activeTheme);
+    }
+  }
+
   /**
    * Get all saved themes
    */
@@ -98,7 +104,9 @@ export class LocalStorageAdapter {
 
     const themes = this.getThemes();
     const filtered = themes.filter((t) => t.id !== themeId);
-    localStorage.setItem(this.keys.themes, JSON.stringify(filtered));
+    if (filtered.length !== themes.length) {
+      localStorage.setItem(this.keys.themes, JSON.stringify(filtered));
+    }
   }
 
   /**

@@ -124,6 +124,26 @@ export interface PartialThemeTokens {
   transition?: Partial<TransitionTokens>;
 }
 
+/** Default palette for the light theme and incomplete generated themes. */
+export const defaultColorTokens: ColorTokens = {
+  primary: '#6366f1',
+  secondary: '#8b5cf6',
+  accent: '#f59e0b',
+  background: '#ffffff',
+  surface: '#f8fafc',
+  error: '#ef4444',
+  warning: '#f59e0b',
+  success: '#22c55e',
+  info: '#3b82f6',
+  textPrimary: '#1f2937',
+  textSecondary: '#6b7280',
+  textDisabled: '#9ca3af',
+  textInverse: '#000000',
+  border: '#e5e7eb',
+  borderLight: '#f3f4f6',
+  borderDark: '#d1d5db',
+};
+
 /**
  * Default typography tokens
  */
