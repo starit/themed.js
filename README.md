@@ -328,48 +328,50 @@ Light · Dark · Ocean · Forest · Sunset · Midnight · Rose · Cyberpunk
 
 ## AI Providers
 
+Omit `model` to use the provider default. Import `defaultAIModels` from `@themed.js/core` to list the defaults, or use `themed.getAIConfig()` to see the resolved provider and model. Explicit model IDs take precedence.
+
 ```typescript
-// OpenAI (default: gpt-5.6-luna)
+// OpenAI
 ai: {
   provider: 'openai',
   apiKey: 'sk-xxx',
-  model: 'gpt-5.6-luna', // optional: gpt-5.6-terra, gpt-5.6-sol
+  model: 'gpt-6-luna', // default; alternatives: gpt-6.1-terra, gpt-6.2-sol, gpt-6.3-astra
 }
 
-// Claude (default: claude-sonnet-5)
+// Claude
 ai: {
   provider: 'claude',
   apiKey: 'sk-xxx',
-  model: 'claude-sonnet-5', // optional: claude-opus-5, claude-haiku-4-5
+  model: 'claude-sonnet-5-5', // default; alternatives: claude-haiku-5-5, claude-opus-5-5, claude-fable-5-2
 }
 
-// Google Gemini (default: gemini-3.6-flash)
+// Google Gemini
 ai: {
   provider: 'gemini',
   apiKey: 'xxx', // from Google AI Studio
-  model: 'gemini-3.6-flash', // optional: gemini-3.5-flash, gemini-3.5-flash-lite
+  model: 'gemini-4-hydrogen', // default; alternatives: gemini-4-neon, gemini-4-carbon
 }
 
-// Groq (default: openai/gpt-oss-120b)
+// Groq
 ai: {
   provider: 'groq',
   apiKey: 'gsk_xxx', // from console.groq.com
-  model: 'openai/gpt-oss-120b', // optional: openai/gpt-oss-20b
+  model: 'openai/gpt-oss-120b', // default; alternative: openai/gpt-oss-20b
 }
 
-// Moonshot/Kimi (default: kimi-k3)
+// Moonshot/Kimi
 ai: {
   provider: 'moonshot',
   apiKey: 'xxx', // from platform.kimi.ai
-  model: 'kimi-k3', // optional: kimi-k2.6, kimi-k2.7-code
+  model: 'kimi-k3.1-pro', // default; alternatives: kimi-k3.1-pro-highspeed, kimi-k3
   baseURL: 'https://api.moonshot.cn/v1', // optional: use .cn for China
 }
 
-// DeepSeek (default: deepseek-v4-flash)
+// DeepSeek
 ai: {
   provider: 'deepseek',
   apiKey: 'xxx', // from platform.deepseek.com
-  model: 'deepseek-v4-flash', // optional: deepseek-v4-pro
+  model: 'deepseek-flash', // default; alternative: deepseek-v4-pro
 }
 
 // Custom endpoint

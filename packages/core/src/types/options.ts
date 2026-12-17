@@ -14,6 +14,16 @@ export type AIProviderType =
   | 'custom'
   | 'extension';
 
+/** Default API model IDs for built-in providers. Explicit model options take precedence. */
+export const defaultAIModels = {
+  openai: 'gpt-6-luna',
+  claude: 'claude-sonnet-5-5',
+  gemini: 'gemini-4-hydrogen',
+  groq: 'openai/gpt-oss-120b',
+  moonshot: 'kimi-k3.1-pro',
+  deepseek: 'deepseek-flash',
+} as const satisfies Record<Exclude<AIProviderType, 'custom' | 'extension'>, string>;
+
 /**
  * Options for the built-in Chrome extension proxy provider.
  *

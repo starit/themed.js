@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -37,7 +38,11 @@ export class MoonshotProvider extends BaseAIProvider {
   constructor(config: AIProviderConfig) {
     super(config);
     this.baseURL = config.baseURL ?? 'https://api.moonshot.ai/v1';
-    this.model = config.model ?? 'kimi-k3';
+    this.model = config.model ?? defaultAIModels.moonshot;
+  }
+
+  private get generationOptions() {
+    return this.model.startsWith('kimi-k3') ? { reasoning_effort: 'low' } : { temperature: 0.6 };
   }
 
   /**
@@ -59,7 +64,7 @@ export class MoonshotProvider extends BaseAIProvider {
               role: m.role,
               content: m.content,
             })),
-            temperature: 0.6,
+            ...this.generationOptions,
             max_completion_tokens: 2000,
           }),
         }
@@ -99,7 +104,7 @@ export class MoonshotProvider extends BaseAIProvider {
             role: m.role,
             content: m.content,
           })),
-          temperature: 0.6,
+          ...this.generationOptions,
           max_completion_tokens: 2000,
           stream: true,
         }),

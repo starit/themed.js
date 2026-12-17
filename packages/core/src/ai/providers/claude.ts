@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -30,7 +31,7 @@ export class ClaudeProvider extends BaseAIProvider {
   constructor(config: AIProviderConfig) {
     super(config);
     this.baseURL = config.baseURL ?? 'https://api.anthropic.com/v1';
-    this.model = config.model ?? 'claude-sonnet-5';
+    this.model = config.model ?? defaultAIModels.claude;
   }
 
   /**
@@ -66,7 +67,7 @@ export class ClaudeProvider extends BaseAIProvider {
       }
 
       const data: ClaudeResponse = await response.json();
-      const content = data.content[0]?.text;
+      const content = data.content.find((block) => block.type === 'text')?.text;
 
       if (!content) {
         throw new Error('Claude returned empty response');

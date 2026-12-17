@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -34,7 +35,16 @@ export class OpenAIProvider extends BaseAIProvider {
   constructor(config: AIProviderConfig) {
     super(config);
     this.baseURL = config.baseURL ?? 'https://api.openai.com/v1';
-    this.model = config.model ?? 'gpt-5.6-luna';
+    this.model = config.model ?? defaultAIModels.openai;
+  }
+
+  private get generationOptions() {
+    if (this.model.startsWith('gpt-6')) {
+      // Leave the output budget for the theme JSON, not reasoning.
+      const effort = this.model.endsWith('-luna') || this.model.endsWith('-terra') ? 'none' : 'low';
+      return { max_completion_tokens: 2000, reasoning_effort: effort };
+    }
+    return { temperature: 0.7, max_tokens: 2000 };
   }
 
   /**
@@ -54,8 +64,7 @@ export class OpenAIProvider extends BaseAIProvider {
             role: m.role,
             content: m.content,
           })),
-          temperature: 0.7,
-          max_tokens: 2000,
+          ...this.generationOptions,
         }),
       });
 
@@ -91,8 +100,7 @@ export class OpenAIProvider extends BaseAIProvider {
           role: m.role,
           content: m.content,
         })),
-        temperature: 0.7,
-        max_tokens: 2000,
+        ...this.generationOptions,
         stream: true,
       }),
     });

@@ -4,6 +4,7 @@ import { createAIOrchestrator } from './ai/createAIOrchestrator';
 import type { IAIThemeGenerator } from './ai/types';
 import { StorageManager } from './storage/StorageManager';
 import type { ThemeEventHandler, ThemeEventType } from './types/events';
+import { defaultAIModels } from './types/options';
 import type {
   AIOptions,
   CSSOptions,
@@ -308,7 +309,11 @@ export class ThemeManager {
     if (!ai || !this.aiOrchestrator) return null;
 
     const provider = typeof ai.provider === 'string' ? ai.provider : ai.provider.name;
-    const model = 'model' in ai ? ai.model : undefined;
+    const defaultModel =
+      typeof ai.provider === 'string' && ai.provider !== 'custom' && ai.provider !== 'extension'
+        ? defaultAIModels[ai.provider]
+        : undefined;
+    const model = ai.provider === 'extension' ? undefined : ai.model ?? defaultModel;
     return { provider, model };
   }
 

@@ -9,13 +9,13 @@ const getExtension = () =>
 const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
 
 const PROVIDERS = [
-  { value: 'openai', label: 'OpenAI', model: 'gpt-5.6-luna' },
-  { value: 'claude', label: 'Claude', model: 'claude-sonnet-5' },
-  { value: 'gemini', label: 'Gemini', model: 'gemini-3.6-flash' },
-  { value: 'groq', label: 'Groq', model: 'openai/gpt-oss-120b' },
-  { value: 'moonshot', label: 'Moonshot', model: 'kimi-k3' },
-  { value: 'deepseek', label: 'DeepSeek', model: 'deepseek-v4-flash' },
-  { value: 'extension', label: 'Extension (Chrome)', model: '' },
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'claude', label: 'Claude' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'groq', label: 'Groq' },
+  { value: 'moonshot', label: 'Moonshot' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'extension', label: 'Extension (Chrome)' },
 ] as const;
 
 function App() {
@@ -68,7 +68,7 @@ function AIConfigPanel() {
     try {
       const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
       if (saved) {
-        const { apiKey: key, provider: p, model } = JSON.parse(saved);
+        const { apiKey: key, provider: p } = JSON.parse(saved);
         if (p === 'extension') {
           setProvider('extension');
           setRemember(true);
@@ -82,7 +82,6 @@ function AIConfigPanel() {
           configureAI({
             provider: p || 'openai',
             apiKey: key,
-            model: model || PROVIDERS.find((x) => x.value === p)?.model,
             timeout: 60000,
           });
         }
@@ -105,17 +104,15 @@ function AIConfigPanel() {
       return;
     }
     if (!apiKey.trim()) return;
-    const p = PROVIDERS.find((x) => x.value === provider);
     configureAI({
       provider,
       apiKey: apiKey.trim(),
-      model: p?.model || undefined,
       timeout: 60000,
     });
     if (remember) {
       localStorage.setItem(
         AI_CONFIG_STORAGE_KEY,
-        JSON.stringify({ apiKey: apiKey.trim(), provider, model: p?.model })
+        JSON.stringify({ apiKey: apiKey.trim(), provider })
       );
     } else {
       localStorage.removeItem(AI_CONFIG_STORAGE_KEY);

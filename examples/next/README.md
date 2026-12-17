@@ -42,16 +42,7 @@ AI_API_KEY=sk-xxx
 # AI_BASE_URL=           # optional, for custom endpoints
 ```
 
-Common model IDs:
-
-| Provider | Models |
-|----------|--------|
-| openai   | `gpt-5.6-luna` `gpt-5.6-terra` `gpt-5.6-sol` |
-| claude   | `claude-sonnet-5` `claude-opus-5` `claude-haiku-4-5` |
-| gemini   | `gemini-3.6-flash` `gemini-3.5-flash` `gemini-3.5-flash-lite` |
-| groq     | `openai/gpt-oss-120b` `openai/gpt-oss-20b` |
-| moonshot | `kimi-k3` `kimi-k2.6` `kimi-k2.7-code` |
-| deepseek | `deepseek-v4-flash` `deepseek-v4-pro` |
+Leave `AI_MODEL` unset to use the default from `@themed.js/core`, or set it to an explicit model ID. See [the model reference](./.env.example) for defaults and alternatives.
 
 ## Run
 

@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -27,7 +28,7 @@ interface GeminiResponse {
  * Gemini provider for AI theme generation
  * Uses Google's OpenAI-compatible API endpoint
  *
- * @see https://ai.google.dev/gemini-api/docs/openai
+ * @see https://ai.google.dev/gemini-api/docs/openai-compatibility
  */
 export class GeminiProvider extends BaseAIProvider {
   readonly name = 'gemini';
@@ -38,7 +39,11 @@ export class GeminiProvider extends BaseAIProvider {
     super(config);
     this.baseURL =
       config.baseURL ?? 'https://generativelanguage.googleapis.com/v1beta/openai';
-    this.model = config.model ?? 'gemini-3.6-flash';
+    this.model = config.model ?? defaultAIModels.gemini;
+  }
+
+  private get generationOptions() {
+    return this.model.startsWith('gemini-4-') ? { reasoning_effort: 'low' } : { temperature: 0.7 };
   }
 
   /**
@@ -60,7 +65,7 @@ export class GeminiProvider extends BaseAIProvider {
               role: m.role,
               content: m.content,
             })),
-            temperature: 0.7,
+            ...this.generationOptions,
             max_tokens: 2000,
           }),
         }
@@ -100,7 +105,7 @@ export class GeminiProvider extends BaseAIProvider {
             role: m.role,
             content: m.content,
           })),
-          temperature: 0.7,
+          ...this.generationOptions,
           max_tokens: 2000,
           stream: true,
         }),

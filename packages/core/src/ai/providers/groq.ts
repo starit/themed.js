@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -37,7 +38,7 @@ export class GroqProvider extends BaseAIProvider {
   constructor(config: AIProviderConfig) {
     super(config);
     this.baseURL = config.baseURL ?? 'https://api.groq.com/openai/v1';
-    this.model = config.model ?? 'openai/gpt-oss-120b';
+    this.model = config.model ?? defaultAIModels.groq;
   }
 
   /**

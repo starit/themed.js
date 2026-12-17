@@ -1,19 +1,10 @@
-import { createThemed, type ThemedLLMProxy } from '@themed.js/core';
+import { createThemed, type defaultAIModels, type ThemedLLMProxy } from '@themed.js/core';
 
 type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
 const getExtension = () =>
   typeof window !== 'undefined' ? (window as ThemedWindow).ThemedLLM : undefined;
 
 const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
-
-const PROVIDERS = [
-  { value: 'openai', label: 'OpenAI', model: 'gpt-5.6-luna' },
-  { value: 'claude', label: 'Claude', model: 'claude-sonnet-5' },
-  { value: 'gemini', label: 'Gemini', model: 'gemini-3.6-flash' },
-  { value: 'groq', label: 'Groq', model: 'openai/gpt-oss-120b' },
-  { value: 'moonshot', label: 'Moonshot', model: 'kimi-k3' },
-  { value: 'deepseek', label: 'DeepSeek', model: 'deepseek-v4-flash' },
-] as const;
 
 // No API key in build - users enter their own key in the demo UI (safe for GitHub Pages)
 const themed = createThemed({ defaultTheme: 'light' });
@@ -397,17 +388,15 @@ function loadAIConfig() {
   try {
     const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
     if (saved) {
-      const { apiKey, provider, model } = JSON.parse(saved);
+      const { apiKey, provider } = JSON.parse(saved);
       if (provider === 'extension') {
         themed.configureAI({ provider: 'extension', timeout: 60000 });
         return;
       }
       if (apiKey) {
-        const prov = PROVIDERS.find((p) => p.value === (provider || 'openai'));
         themed.configureAI({
           provider: provider || 'openai',
           apiKey,
-          model: model || prov?.model,
           timeout: 60000,
         });
       }
@@ -506,17 +495,15 @@ function setupAIConfig() {
     }
     const apiKey = apiKeyInput.value.trim();
     if (!apiKey) return;
-    const prov = PROVIDERS.find((p) => p.value === provider);
     themed.configureAI({
-      provider: provider as (typeof PROVIDERS)[number]['value'],
+      provider: provider as keyof typeof defaultAIModels,
       apiKey,
-      model: prov?.model,
       timeout: 60000,
     });
     if (rememberCheck.checked) {
       localStorage.setItem(
         AI_CONFIG_STORAGE_KEY,
-        JSON.stringify({ apiKey, provider, model: prov?.model })
+        JSON.stringify({ apiKey, provider })
       );
     } else {
       localStorage.removeItem(AI_CONFIG_STORAGE_KEY);

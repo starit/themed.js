@@ -1,3 +1,4 @@
+import { defaultAIModels } from '../../types/options';
 import { BaseAIProvider, type AIProviderConfig, type Message } from './base';
 
 /**
@@ -37,7 +38,7 @@ export class DeepSeekProvider extends BaseAIProvider {
   constructor(config: AIProviderConfig) {
     super(config);
     this.baseURL = config.baseURL ?? 'https://api.deepseek.com/v1';
-    this.model = config.model ?? 'deepseek-v4-flash';
+    this.model = config.model ?? defaultAIModels.deepseek;
   }
 
   /**
@@ -55,6 +56,7 @@ export class DeepSeekProvider extends BaseAIProvider {
           },
           body: JSON.stringify({
             model: this.model,
+            thinking: this.model === defaultAIModels.deepseek ? { type: 'disabled' } : undefined,
             messages: messages.map((m) => ({
               role: m.role,
               content: m.content,
@@ -95,6 +97,7 @@ export class DeepSeekProvider extends BaseAIProvider {
         },
         body: JSON.stringify({
           model: this.model,
+          thinking: this.model === defaultAIModels.deepseek ? { type: 'disabled' } : undefined,
           messages: messages.map((m) => ({
             role: m.role,
             content: m.content,

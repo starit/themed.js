@@ -10,13 +10,13 @@ const getExtension = () =>
 const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
 
 const PROVIDERS = [
-  { value: 'openai', label: 'OpenAI', model: 'gpt-5.6-luna' },
-  { value: 'claude', label: 'Claude', model: 'claude-sonnet-5' },
-  { value: 'gemini', label: 'Gemini', model: 'gemini-3.6-flash' },
-  { value: 'groq', label: 'Groq', model: 'openai/gpt-oss-120b' },
-  { value: 'moonshot', label: 'Moonshot', model: 'kimi-k3' },
-  { value: 'deepseek', label: 'DeepSeek', model: 'deepseek-v4-flash' },
-  { value: 'extension', label: 'Extension (Chrome)', model: '' },
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'claude', label: 'Claude' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'groq', label: 'Groq' },
+  { value: 'moonshot', label: 'Moonshot' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'extension', label: 'Extension (Chrome)' },
 ] as const;
 
 const { theme, themes, apply, updateThemeCustom, exportTheme, importTheme } = useTheme();
@@ -52,7 +52,7 @@ onMounted(() => {
   try {
     const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
     if (saved) {
-      const { apiKey: key, provider: p, model } = JSON.parse(saved);
+      const { apiKey: key, provider: p } = JSON.parse(saved);
       if (p === 'extension') {
         provider.value = 'extension';
         remember.value = true;
@@ -64,11 +64,9 @@ onMounted(() => {
         apiKey.value = key;
         provider.value = p || 'openai';
         remember.value = true;
-        const prov = PROVIDERS.find((x) => x.value === (p || 'openai'));
         configureAI({
           provider: p || 'openai',
           apiKey: key,
-          model: model || prov?.model,
           timeout: 60000,
         });
         configExpanded.value = false;
@@ -94,11 +92,9 @@ const handleSaveConfig = () => {
     return;
   }
   if (!apiKey.value.trim()) return;
-  const prov = PROVIDERS.find((x) => x.value === provider.value);
   configureAI({
     provider: provider.value,
     apiKey: apiKey.value.trim(),
-    model: prov?.model || undefined,
     timeout: 60000,
   });
   if (remember.value) {
@@ -107,7 +103,6 @@ const handleSaveConfig = () => {
       JSON.stringify({
         apiKey: apiKey.value.trim(),
         provider: provider.value,
-        model: prov?.model,
       })
     );
   } else {
