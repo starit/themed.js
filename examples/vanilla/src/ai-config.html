@@ -1,0 +1,43 @@
+<form class="ai-config-form" id="ai-config-form">
+  <p class="ai-config-hint" id="ai-config-hint">
+    Your key goes directly to your AI provider. Leave Remember unchecked to keep it out of local storage.
+  </p>
+  <p class="ai-config-security" id="ai-extension-info" hidden>
+    Uses the <strong>Themed LLM Secure Proxy</strong> Chrome extension — no API key needed
+    in this page. Configure your provider and key inside the extension options.
+  </p>
+  <div class="ai-config-row">
+    <select id="ai-config-provider" class="ai-config-select" aria-label="AI provider">
+      <option value="openai">OpenAI</option>
+      <option value="claude">Claude</option>
+      <option value="gemini">Gemini</option>
+      <option value="groq">Groq</option>
+      <option value="moonshot">Moonshot</option>
+      <option value="deepseek">DeepSeek</option>
+      <option value="extension">Extension (Chrome)</option>
+    </select>
+    <input
+      type="password"
+      id="ai-config-key"
+      class="ai-config-input ai-config-key-input"
+      aria-label="API key"
+      placeholder="API Key"
+      autocomplete="off"
+      spellcheck="false"
+    />
+  </div>
+  <div class="ai-config-actions">
+    <label class="ai-config-remember">
+      <input type="checkbox" id="ai-config-remember" />
+      Remember (localStorage)
+    </label>
+    <div class="ai-config-buttons">
+      <button type="button" class="ai-config-btn secondary" id="ai-config-clear" hidden>
+        Clear
+      </button>
+      <button type="submit" class="ai-config-btn" id="ai-config-save">
+        Save
+      </button>
+    </div>
+  </div>
+</form>

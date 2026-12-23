@@ -664,9 +664,9 @@ The repo includes a workflow that builds the React, Vue, and Vanilla examples an
 3. **Open the site**  
    After deployment, the site is at:  
    **https://\<your-username\>.github.io/themed.js/**  
-   - Landing: links to [React](https://starit.github.io/themed.js/react/), [Vue](https://starit.github.io/themed.js/vue/), [Vanilla](https://starit.github.io/themed.js/vanilla/) demos.
+   - Generate a theme or pick a preset on the landing page, then open the [React](https://starit.github.io/themed.js/react/), [Vue](https://starit.github.io/themed.js/vue/), or [Vanilla](https://starit.github.io/themed.js/vanilla/) demo to inspect the design tokens. On Pages, the demos share your theme selection through local storage.
 
-API keys are not embedded; users enter their own key in each demo's UI (safe for public hosting).
+Use **AI Config** on the landing page to connect a provider or the Chrome extension. Enter a description and click **Generate with AI** to apply the result immediately. API keys are not embedded in the Pages build.
 
 ## Development
 
@@ -687,7 +687,10 @@ pnpm test:browser
 # Alternatively, use an installed copy of Google Chrome
 PLAYWRIGHT_CHANNEL=chrome pnpm test:browser
 
-# Start example apps
+# Preview the demo landing page at http://localhost:3000/demos.html
+pnpm dev
+
+# Or start individual example apps
 cd examples/vanilla && pnpm dev  # Port 3000
 cd examples/react && pnpm dev   # Port 3001
 cd examples/vue && pnpm dev     # Port 3002

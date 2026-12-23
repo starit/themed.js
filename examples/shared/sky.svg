@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 920 360" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff6ca"/>
+      <stop offset="1" stop-color="#ffaf68"/>
+    </linearGradient>
+    <path id="gull" d="M0 0Q7-1 11 5Q15-2 24-3Q15 1 11 9Q7 3 0 0" fill="#312c70"/>
+  </defs>
+  <circle cx="618" cy="129" r="77" fill="url(#sun)"/>
+  <g fill="#fff8e6">
+    <path opacity=".56" d="M692 89q32-7 55-6 18-16 44-12 13-19 39-20 28-34 71-30l19-10v62z"/>
+    <path opacity=".38" d="M188 149l116-21q29-25 62-23 35-23 69-10l83 7-97 8-15 9 154 3-80 9z"/>
+    <path opacity=".67" d="M490 148l169-6 72-9-44 9 93 1-168 6z"/>
+    <path opacity=".6" d="M545 170l145-4-36 6zM701 100l85-7-41 7z"/>
+  </g>
+  <use xlink:href="#gull" transform="translate(403 77) rotate(8) scale(.94)"/>
+  <use xlink:href="#gull" transform="translate(443 59) rotate(-9) scale(.73)"/>
+  <use xlink:href="#gull" transform="translate(451 93) rotate(13) scale(.5)"/>
+  <use xlink:href="#gull" transform="translate(484 80) rotate(5) scale(.38)"/>
+</svg>

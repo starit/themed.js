@@ -60,7 +60,7 @@ jobs:
           cp -r examples/react/dist/* deploy/react/
           cp -r examples/vue/dist/* deploy/vue/
           cp -r examples/vanilla/dist/* deploy/vanilla/
-          cp .github/pages-index.html deploy/index.html
+          mv deploy/vanilla/demos.html deploy/index.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -1,91 +1,26 @@
-import { createThemed, type defaultAIModels, type ThemedLLMProxy } from '@themed.js/core';
-
-type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
-const getExtension = () =>
-  typeof window !== 'undefined' ? (window as ThemedWindow).ThemedLLM : undefined;
-
-const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
+import { createThemed } from '@themed.js/core';
+import { setupGenerator } from './generator';
+import { setupPicker } from './picker';
 
 // No API key in build - users enter their own key in the demo UI (safe for GitHub Pages)
 const themed = createThemed({ defaultTheme: 'light' });
-
-/** Show the extension status banner with optional provider/model detail. */
-function showExtensionStatus(provider?: string, model?: string) {
-  const statusEl = document.getElementById('ai-extension-status');
-  const detailEl = document.getElementById('ai-extension-status-detail');
-  if (!statusEl) return;
-  statusEl.style.display = '';
-  if (detailEl) {
-    const parts = [
-      provider ? formatProviderName(provider) : null,
-      model,
-    ].filter(Boolean);
-    detailEl.textContent = parts.length > 0 ? ` — ${parts.join(' · ')}` : '';
-  }
-}
 
 // Initialize and render
 async function init() {
   await themed.init();
 
-  renderThemeButtons();
+  setupPicker(themed);
   renderColorPreview();
+  themed.on('theme:changed', renderColorPreview);
 
-  // Subscribe to theme changes
-  themed.on('theme:changed', () => {
-    updateActiveButton();
-    renderColorPreview();
+  const generator = document.getElementById('generator')!;
+  const toggle = document.querySelector('.generate-toggle')!;
+  toggle.addEventListener('click', () => {
+    generator.hidden = !generator.hidden;
+    toggle.setAttribute('aria-expanded', String(!generator.hidden));
   });
 
-  // Extension has priority: auto-connect if window.ThemedLLM is present
-  const ext = getExtension();
-  if (ext?.chat) {
-    const info = ext.getInfo?.() ?? {};
-    themed.configureAI({ provider: 'extension', timeout: 60000 });
-    showExtensionStatus(info.provider, info.model);
-  } else {
-    // Fall back to saved localStorage config
-    loadAIConfig();
-  }
-
-  // Setup AI config panel and generation
-  setupAIConfig();
-  setupAIGeneration();
-}
-
-// Render theme selector buttons
-function renderThemeButtons() {
-  const container = document.getElementById('theme-selector')!;
-  const themes = themed.getAll();
-
-  container.innerHTML = themes
-    .map(
-      (theme) => `
-      <button class="theme-btn" data-theme-id="${theme.id}">
-        ${theme.name}
-      </button>
-    `
-    )
-    .join('');
-
-  // Add click handlers
-  container.querySelectorAll('.theme-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const themeId = (btn as HTMLElement).dataset.themeId!;
-      themed.apply(themeId);
-    });
-  });
-
-  updateActiveButton();
-}
-
-// Update active button state
-function updateActiveButton() {
-  const activeTheme = themed.getActive();
-  document.querySelectorAll('.theme-btn').forEach((btn) => {
-    const isActive = (btn as HTMLElement).dataset.themeId === activeTheme?.id;
-    btn.classList.toggle('active', isActive);
-  });
+  setupGenerator(themed);
 }
 
 // Format color value to hex display (ensure # prefix)
@@ -246,13 +181,13 @@ function renderPills(entries: [string, string | number][]): string {
 // Render theme preview (colors + typography + spacing + radius + shadow + transition)
 function renderColorPreview() {
   const container = document.getElementById('theme-preview')!;
-  const cardHeader = document.getElementById('color-card-header')!;
+  const currentName = document.querySelector('#color-card-header h3 span')!;
   const actionsEl = document.getElementById('current-theme-actions')!;
   const theme = themed.getActive();
 
   if (!theme) {
     container.innerHTML = '<p>No theme selected</p>';
-    (cardHeader.querySelector('h3') as HTMLElement).textContent = 'Current Theme';
+    currentName.textContent = 'None';
     (actionsEl as HTMLElement).style.display = 'none';
     const customStructureEl = document.getElementById('custom-structure-section');
     if (customStructureEl) (customStructureEl as HTMLElement).style.display = 'none';
@@ -333,7 +268,7 @@ function renderColorPreview() {
     </div>`;
   }
 
-  (cardHeader.querySelector('h3') as HTMLElement).textContent = `Current Theme: ${theme.name}`;
+  currentName.textContent = theme.name;
   (actionsEl as HTMLElement).style.display = '';
 
   const customDataHtml =
@@ -366,248 +301,6 @@ function renderColorPreview() {
 // Format color name for display
 function formatColorName(name: string): string {
   return name.replace(/([A-Z])/g, ' $1').trim();
-}
-
-// Format provider name for display
-function formatProviderName(provider: string): string {
-  const names: Record<string, string> = {
-    openai: 'OpenAI',
-    claude: 'Claude',
-    gemini: 'Gemini',
-    groq: 'Groq',
-    moonshot: 'Moonshot',
-    deepseek: 'DeepSeek',
-    custom: 'Custom',
-    extension: 'Extension',
-  };
-  return names[provider] ?? provider;
-}
-
-// Load saved AI config from localStorage
-function loadAIConfig() {
-  try {
-    const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-    if (saved) {
-      const { apiKey, provider } = JSON.parse(saved);
-      if (provider === 'extension') {
-        themed.configureAI({ provider: 'extension', timeout: 60000 });
-        return;
-      }
-      if (apiKey) {
-        themed.configureAI({
-          provider: provider || 'openai',
-          apiKey,
-          timeout: 60000,
-        });
-      }
-    }
-  } catch {
-    // Ignore
-  }
-}
-
-// Update the config form visibility based on selected provider
-function updateConfigFormForProvider(provider: string) {
-  const apiKeyInput = document.getElementById('ai-config-key') as HTMLInputElement;
-  const hintEl = document.getElementById('ai-config-hint') as HTMLElement | null;
-  const securityEl = document.getElementById('ai-config-security') as HTMLElement | null;
-  const extensionInfoEl = document.getElementById('ai-extension-info') as HTMLElement | null;
-
-  const isExtension = provider === 'extension';
-  if (apiKeyInput) apiKeyInput.style.display = isExtension ? 'none' : '';
-  if (hintEl) hintEl.style.display = isExtension ? 'none' : '';
-  if (securityEl) securityEl.style.display = isExtension ? 'none' : '';
-  if (extensionInfoEl) extensionInfoEl.style.display = isExtension ? '' : 'none';
-}
-
-// Setup API key config panel
-function setupAIConfig() {
-  const toggle = document.getElementById('ai-config-toggle')!;
-  const form = document.getElementById('ai-config-form')!;
-  const providerSelect = document.getElementById('ai-config-provider') as HTMLSelectElement;
-  const apiKeyInput = document.getElementById('ai-config-key') as HTMLInputElement;
-  const rememberCheck = document.getElementById('ai-config-remember') as HTMLInputElement;
-  const saveBtn = document.getElementById('ai-config-save') as HTMLButtonElement;
-  const clearBtn = document.getElementById('ai-config-clear')!;
-
-  let expanded = !themed.getAIOrchestrator();
-  form.style.display = expanded ? 'block' : 'none';
-
-  // Reflect current AI config in the form (extension auto-connect or saved key)
-  const currentCfg = themed.getAIConfig();
-  if (currentCfg?.provider === 'extension') {
-    providerSelect.value = 'extension';
-  } else {
-    try {
-      const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-      if (saved) {
-        const { provider } = JSON.parse(saved);
-        if (provider) providerSelect.value = provider;
-        rememberCheck.checked = true;
-      }
-    } catch {
-      // Ignore
-    }
-  }
-
-  // Apply initial form state based on current provider selection
-  updateConfigFormForProvider(providerSelect.value);
-
-  // React to provider changes
-  providerSelect.addEventListener('change', () => {
-    updateConfigFormForProvider(providerSelect.value);
-    const isExtension = providerSelect.value === 'extension';
-    saveBtn.disabled = !isExtension && !apiKeyInput.value.trim();
-  });
-
-  apiKeyInput.addEventListener('input', () => {
-    if (providerSelect.value !== 'extension') {
-      saveBtn.disabled = !apiKeyInput.value.trim();
-    }
-  });
-
-  const getToggleLabel = () => {
-    const cfg = themed.getAIConfig();
-    const label = cfg ? `(${formatProviderName(cfg.provider)})` : '(not set)';
-    return `${expanded ? '▼' : '▶'} AI Config ${label}`;
-  };
-
-  toggle.addEventListener('click', () => {
-    expanded = !expanded;
-    form.style.display = expanded ? 'block' : 'none';
-    toggle.textContent = getToggleLabel();
-  });
-
-  saveBtn.addEventListener('click', () => {
-    const provider = providerSelect.value;
-    if (provider === 'extension') {
-      themed.configureAI({ provider: 'extension', timeout: 60000 });
-      if (rememberCheck.checked) {
-        localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify({ provider: 'extension' }));
-      } else {
-        localStorage.removeItem(AI_CONFIG_STORAGE_KEY);
-      }
-      expanded = false;
-      form.style.display = 'none';
-      toggle.textContent = `▶ AI Config (Extension)`;
-      updateAIGenerationUI();
-      return;
-    }
-    const apiKey = apiKeyInput.value.trim();
-    if (!apiKey) return;
-    themed.configureAI({
-      provider: provider as keyof typeof defaultAIModels,
-      apiKey,
-      timeout: 60000,
-    });
-    if (rememberCheck.checked) {
-      localStorage.setItem(
-        AI_CONFIG_STORAGE_KEY,
-        JSON.stringify({ apiKey, provider })
-      );
-    } else {
-      localStorage.removeItem(AI_CONFIG_STORAGE_KEY);
-    }
-    expanded = false;
-    form.style.display = 'none';
-    apiKeyInput.value = '';
-    toggle.textContent = `▶ AI Config (${formatProviderName(provider)})`;
-    updateAIGenerationUI();
-  });
-
-  clearBtn.addEventListener('click', () => {
-    localStorage.removeItem(AI_CONFIG_STORAGE_KEY);
-    window.location.reload();
-  });
-
-  // Update toggle text
-  toggle.textContent = getToggleLabel();
-}
-
-function updateAIGenerationUI() {
-  const modelBadge = document.getElementById('model-badge')!;
-  const button = document.getElementById('ai-generate') as HTMLButtonElement;
-  const status = document.getElementById('status')!;
-  const clearBtn = document.getElementById('ai-config-clear') as HTMLButtonElement | null;
-
-  const aiConfig = themed.getAIConfig();
-  const isConfigured = themed.getAIOrchestrator() !== null;
-
-  if (aiConfig) {
-    modelBadge.innerHTML =
-      aiConfig.model && aiConfig.provider !== 'extension'
-        ? `${formatProviderName(aiConfig.provider)} <span class="model-name">· ${aiConfig.model}</span>`
-        : formatProviderName(aiConfig.provider);
-    modelBadge.style.display = '';
-  } else {
-    modelBadge.style.display = 'none';
-  }
-
-  if (clearBtn) {
-    clearBtn.style.display = isConfigured ? '' : 'none';
-  }
-
-  if (!isConfigured) {
-    button.disabled = true;
-    status.textContent = 'Configure AI above (API key or Extension) to enable generation.';
-    status.className = '';
-  }
-}
-
-// Setup AI generation
-function setupAIGeneration() {
-  const input = document.getElementById('ai-prompt') as HTMLInputElement;
-  const button = document.getElementById('ai-generate') as HTMLButtonElement;
-  const status = document.getElementById('status')!;
-  const toggleBtn = document.getElementById('ai-custom-schema-toggle') as HTMLButtonElement;
-  const schemaPanel = document.getElementById('ai-custom-schema-panel') as HTMLDivElement;
-  const schemaTextarea = document.getElementById('ai-custom-schema') as HTMLTextAreaElement;
-
-  // Toggle custom schema panel
-  toggleBtn.addEventListener('click', () => {
-    const isOpen = schemaPanel.classList.toggle('open');
-    toggleBtn.childNodes[0].textContent = isOpen ? '▲ ' : '▼ ';
-  });
-
-  updateAIGenerationUI();
-
-  button.addEventListener('click', async () => {
-    const prompt = input.value.trim();
-    if (!prompt) {
-      status.textContent = 'Please enter a description';
-      status.className = 'error';
-      return;
-    }
-
-    const customSchema = schemaTextarea.value.trim();
-
-    button.disabled = true;
-    button.textContent = 'Generating...';
-    status.textContent = 'Generating theme...';
-    status.className = '';
-
-    try {
-      const theme = await themed.generate(prompt, customSchema ? { customSchema } : undefined);
-      status.textContent = `Generated theme: ${theme.name}`;
-      status.className = '';
-      renderThemeButtons();
-      input.value = '';
-      // Preserve customSchema so user can reuse the same structure
-    } catch (error) {
-      status.textContent = `Error: ${(error as Error).message}`;
-      status.className = 'error';
-    } finally {
-      button.disabled = !themed.getAIOrchestrator();
-      button.textContent = 'Generate';
-    }
-  });
-
-  // Handle Enter key
-  input.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter' && !button.disabled) {
-      button.click();
-    }
-  });
 }
 
 function handleAttachCustom() {

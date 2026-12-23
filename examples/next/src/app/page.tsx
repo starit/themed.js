@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ThemeProvider, useTheme } from '@themed.js/react';
 import type { Theme } from '@themed.js/core';
+import { Playground } from '../../../react/src/Playground';
 
 export default function Page() {
   return (
@@ -14,42 +15,10 @@ export default function Page() {
 
 function App() {
   return (
-    <div className="container">
-      <Header />
-      <ThemeSelector />
-      <ServerAIGenerator />
+    <Playground framework="Next.js" generator={<ServerAIGenerator />}>
       <ColorPreview />
       <StyleDemo />
-    </div>
-  );
-}
-
-function Header() {
-  return (
-    <>
-      <h1>Themed.js Next.js Demo</h1>
-      <p>
-        Theme generation runs server-side via <code>/api/generate-theme</code> — your AI API key
-        is stored in <code>.env.local</code> and never sent to the browser.
-      </p>
-    </>
-  );
-}
-
-function ThemeSelector() {
-  const { themes, theme, apply } = useTheme();
-  return (
-    <div className="theme-selector">
-      {themes.map((t) => (
-        <button
-          key={t.id}
-          className={`theme-btn ${t.id === theme?.id ? 'active' : ''}`}
-          onClick={() => apply(t.id)}
-        >
-          {t.name}
-        </button>
-      ))}
-    </div>
+    </Playground>
   );
 }
 
@@ -99,7 +68,7 @@ function ServerAIGenerator() {
     <div className="ai-section">
       <div className="ai-section-header">
         <h2>AI Theme Generator</h2>
-        <span className="server-badge">server-side · API key never leaves the server</span>
+        <span className="server-badge">Server-side · /api/generate-theme · API key stays on the server</span>
       </div>
       <div className="ai-input-group">
         <input
@@ -276,7 +245,7 @@ function ColorPreview() {
   return (
     <div className="card theme-current-card">
       <div className="card-header">
-        <h3>Current Theme: {theme.name}</h3>
+        <h3>Design tokens <span>{theme.name}</span></h3>
         <div className="card-actions">
           <button type="button" className="download-btn" onClick={() => setShowViewJson(true)}>
             View JSON

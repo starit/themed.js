@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted } from 'vue';
+import { ref, watch, computed, nextTick, onMounted } from 'vue';
 import { useTheme, useAITheme } from '@themed.js/vue';
 import { type ThemedLLMProxy } from '@themed.js/core';
+import { palette, randomThemeId } from '../../shared/palettes';
 
 type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
 const getExtension = () =>
@@ -21,6 +22,12 @@ const PROVIDERS = [
 
 const { theme, themes, apply, updateThemeCustom, exportTheme, importTheme } = useTheme();
 const { generate, isGenerating, error, isConfigured, modelInfo, configureAI } = useAITheme();
+const showGenerator = ref(false);
+
+function shuffle() {
+  const id = randomThemeId(themes.value, theme.value?.id);
+  if (id) apply(id);
+}
 
 // Detect extension synchronously so initial render is correct (no flash)
 interface ExtensionInfo { connected: true; provider?: string; model?: string; isConfigured?: boolean }
@@ -41,6 +48,14 @@ function initExpanded(): boolean {
   try { return !localStorage.getItem(AI_CONFIG_STORAGE_KEY); } catch { return true; }
 }
 const configExpanded = ref(initExpanded());
+const keyInput = ref<HTMLInputElement | null>(null);
+const providerSelect = ref<HTMLSelectElement | null>(null);
+
+async function openConfig() {
+  configExpanded.value = true;
+  await nextTick();
+  (keyInput.value ?? providerSelect.value)?.focus();
+}
 
 onMounted(() => {
   // Extension has priority
@@ -137,7 +152,7 @@ const showCustomSchema = ref(false);
 const customSchemaPlaceholder = 'Describe in words: "brand guide with name, tone, and use cases"\nOr provide a skeleton: { "brandName": "...", "tone": "..." }';
 
 const handleGenerate = async () => {
-  if (!prompt.value.trim()) return;
+  if (!isConfigured.value || isGenerating.value || !prompt.value.trim()) return;
 
   try {
     const trimmed = customSchema.value.trim();
@@ -264,173 +279,203 @@ const transitionEntries = computed(() =>
 </script>
 
 <template>
-  <div class="container">
-    <h1>Themed.js Vue Demo</h1>
-    <p>
-      A powerful theme management library with AI-powered theme generation.
-      Click the buttons below to switch themes, or describe a theme to generate with AI.
-    </p>
-
-    <!-- API Key Config -->
-    <div class="ai-config-section">
-      <div v-if="extensionInfo?.connected" class="ai-extension-status">
-        <span class="ai-extension-status-dot"></span>
-        <span class="ai-extension-status-label">Extension connected</span>
-        <span
-          v-if="extensionInfo.provider || extensionInfo.model"
-          class="ai-extension-status-detail"
+  <main class="container" :data-theme="theme?.id">
+    <header class="masthead">
+      <div class="brand">themed.js <span>Vue</span></div>
+      <nav>
+        <a href="https://github.com/starit/themed.js#readme">Docs ↗</a>
+        <a href="https://github.com/starit/themed.js">GitHub</a>
+      </nav>
+    </header>
+    <section class="hero">
+      <h1>Theme <em>playground</em></h1>
+      <p>Switch themes, explore design tokens, or create your own palette with AI.</p>
+      <div class="hero-actions">
+        <button
+          type="button"
+          class="generate-toggle"
+          :aria-expanded="showGenerator"
+          aria-controls="generator"
+          @click="showGenerator = !showGenerator"
         >
-          {{
-            ' — ' + [
-              extensionInfo.provider ? formatProviderName(extensionInfo.provider) : null,
-              extensionInfo.model,
-            ].filter(Boolean).join(' · ')
-          }}
-        </span>
+          Generate with AI
+        </button>
+        <button type="button" class="shuffle" @click="shuffle">Shuffle</button>
       </div>
-      <button
-        type="button"
-        class="ai-config-toggle"
-        @click="configExpanded = !configExpanded"
-      >
-        {{ configExpanded ? '▼' : '▶' }} AI Config
-        {{ isConfigured ? `(${formatProviderName(modelInfo?.provider ?? 'configured')})` : '(not set)' }}
-      </button>
-      <div v-show="configExpanded" class="ai-config-form">
-        <template v-if="provider === 'extension'">
-          <p class="ai-config-security">
-            Uses the <strong>Themed LLM Secure Proxy</strong> Chrome extension — no API key
-            needed in this page. Configure your provider and key inside the extension options.
-          </p>
-        </template>
-        <template v-else>
-          <p class="ai-config-hint">
-            Your API key is stored only on your device and is never sent to our servers or collected. It is used only to call the AI provider you choose.
-          </p>
-          <p class="ai-config-security">
-            We never collect or log your key. For stronger security, uncheck Remember so the key is not saved to disk (session only).
-          </p>
-        </template>
-        <div class="ai-config-row">
-          <select v-model="provider" class="ai-config-select">
-            <option
-              v-for="p in PROVIDERS"
-              :key="p.value"
-              :value="p.value"
-            >
-              {{ p.label }}
-            </option>
-          </select>
-          <input
-            v-if="provider !== 'extension'"
-            v-model="apiKey"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            class="ai-config-input ai-config-key-input"
-            placeholder="API Key"
-            @keydown.enter="handleSaveConfig"
-          />
+    </section>
+
+    <section id="generator" class="generator" :hidden="!showGenerator">
+      <!-- API Key Config -->
+      <div class="ai-config-section">
+        <div v-if="extensionInfo?.connected" class="ai-extension-status">
+          <span class="ai-extension-status-dot"></span>
+          <span class="ai-extension-status-label">Extension connected</span>
+          <span
+            v-if="extensionInfo.provider || extensionInfo.model"
+            class="ai-extension-status-detail"
+          >
+            {{
+              ' — ' + [
+                extensionInfo.provider ? formatProviderName(extensionInfo.provider) : null,
+                extensionInfo.model,
+              ].filter(Boolean).join(' · ')
+            }}
+          </span>
         </div>
-        <div class="ai-config-actions">
-          <label class="ai-config-remember">
-            <input v-model="remember" type="checkbox" />
-            Remember (localStorage)
-          </label>
-          <div class="ai-config-buttons">
-            <button
-              v-if="isConfigured"
-              type="button"
-              class="ai-config-btn secondary"
-              @click="handleClearConfig"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              class="ai-config-btn"
-              :disabled="provider !== 'extension' && !apiKey.trim()"
-              @click="handleSaveConfig"
-            >
-              Save
-            </button>
+        <button
+          type="button"
+          class="ai-config-toggle"
+          :aria-expanded="configExpanded"
+          @click="configExpanded = !configExpanded"
+        >
+          {{ configExpanded ? '▼' : '▶' }} AI Config
+          {{ isConfigured ? `(${formatProviderName(modelInfo?.provider ?? 'configured')})` : '(not set)' }}
+        </button>
+        <div v-show="configExpanded" class="ai-config-form">
+          <template v-if="provider === 'extension'">
+            <p class="ai-config-security">
+              Uses the <strong>Themed LLM Secure Proxy</strong> Chrome extension — no API key
+              needed in this page. Configure your provider and key inside the extension options.
+            </p>
+          </template>
+          <template v-else>
+            <p class="ai-config-hint">
+              Your API key is stored only on your device and is never sent to our servers or collected. It is used only to call the AI provider you choose.
+            </p>
+            <p class="ai-config-security">
+              We never collect or log your key. For stronger security, uncheck Remember so the key is not saved to disk (session only).
+            </p>
+          </template>
+          <div class="ai-config-row">
+            <select ref="providerSelect" v-model="provider" class="ai-config-select" aria-label="AI provider">
+              <option
+                v-for="p in PROVIDERS"
+                :key="p.value"
+                :value="p.value"
+              >
+                {{ p.label }}
+              </option>
+            </select>
+            <input
+              v-if="provider !== 'extension'"
+              ref="keyInput"
+              v-model="apiKey"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="ai-config-input ai-config-key-input"
+              placeholder="API Key"
+              @keydown.enter="handleSaveConfig"
+            />
+          </div>
+          <div class="ai-config-actions">
+            <label class="ai-config-remember">
+              <input v-model="remember" type="checkbox" />
+              Remember (localStorage)
+            </label>
+            <div class="ai-config-buttons">
+              <button
+                v-if="isConfigured"
+                type="button"
+                class="ai-config-btn secondary"
+                @click="handleClearConfig"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                class="ai-config-btn"
+                :disabled="provider !== 'extension' && !apiKey.trim()"
+                @click="handleSaveConfig"
+              >
+                Save
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Theme Selector -->
+      <!-- AI Generator -->
+      <div class="ai-section">
+        <div class="ai-section-header">
+          <h2>AI Theme Generator</h2>
+          <span v-if="modelInfo" class="model-badge">
+            {{ formatProviderName(modelInfo.provider) }}
+            <span v-if="modelInfo.model" class="model-name"> · {{ modelInfo.model }}</span>
+          </span>
+        </div>
+        <p v-if="!isConfigured" class="ai-setup-hint" id="ai-setup-hint">
+          You can draft your prompt now. To generate a theme, open
+          <button type="button" @click="openConfig">AI Config</button>
+          and add an API key or connect the Chrome extension.
+        </p>
+        <div class="ai-input-group">
+          <input
+            v-model="prompt"
+            type="text"
+            class="ai-input"
+            :aria-describedby="!isConfigured ? 'ai-setup-hint' : undefined"
+            placeholder="Describe your theme (e.g., 'A warm autumn sunset theme')"
+            :disabled="isGenerating"
+            @keydown.enter.exact="handleGenerate"
+          />
+          <button
+            class="ai-btn"
+            :disabled="!isConfigured || isGenerating || !prompt.trim()"
+            @click="handleGenerate"
+          >
+            {{ isGenerating ? 'Generating...' : 'Generate' }}
+          </button>
+        </div>
+        <div class="ai-custom-schema-toggle">
+          <button
+            type="button"
+            class="ai-custom-schema-toggle-btn"
+            @click="showCustomSchema = !showCustomSchema"
+          >
+            {{ showCustomSchema ? '▲' : '▼' }} Custom structure
+            <span class="ai-custom-schema-optional">(optional)</span>
+          </button>
+        </div>
+        <div v-if="showCustomSchema" class="ai-custom-schema-panel">
+          <p class="ai-custom-schema-hint">
+            Describe custom data to generate alongside the theme — in words or as a JSON skeleton:
+          </p>
+          <textarea
+            v-model="customSchema"
+            class="ai-custom-schema-textarea"
+            rows="3"
+            :disabled="isGenerating"
+            :placeholder="customSchemaPlaceholder"
+          />
+        </div>
+        <div v-if="error" class="status error">
+          Error: {{ error.message }}
+        </div>
+      </div>
+    </section>
+
+    <h2 class="section-title">Themes</h2>
     <div class="theme-selector">
       <button
         v-for="t in themes"
         :key="t.id"
-        :class="['theme-btn', { active: t.id === theme?.id }]"
+        type="button"
+        class="theme-btn"
+        :aria-pressed="t.id === theme?.id"
         @click="apply(t.id)"
       >
-        {{ t.name }}
-      </button>
-    </div>
-
-    <!-- AI Generator -->
-    <div class="ai-section">
-      <div class="ai-section-header">
-        <h2>AI Theme Generator</h2>
-        <span v-if="modelInfo" class="model-badge">
-          {{ formatProviderName(modelInfo.provider) }}
-          <span v-if="modelInfo.model" class="model-name"> · {{ modelInfo.model }}</span>
+        <span class="palette" aria-hidden="true">
+          <i v-for="token in palette" :key="token" :style="{ backgroundColor: t.tokens.colors[token] }"></i>
         </span>
-      </div>
-      <div class="ai-input-group">
-        <input
-          v-model="prompt"
-          type="text"
-          class="ai-input"
-          placeholder="Describe your theme (e.g., 'A warm autumn sunset theme')"
-          :disabled="!isConfigured || isGenerating"
-          @keydown.enter.exact="handleGenerate"
-        />
-        <button
-          class="ai-btn"
-          :disabled="!isConfigured || isGenerating || !prompt.trim()"
-          @click="handleGenerate"
-        >
-          {{ isGenerating ? 'Generating...' : 'Generate' }}
-        </button>
-      </div>
-      <div class="ai-custom-schema-toggle">
-        <button
-          type="button"
-          class="ai-custom-schema-toggle-btn"
-          @click="showCustomSchema = !showCustomSchema"
-        >
-          {{ showCustomSchema ? '▲' : '▼' }} Custom structure
-          <span class="ai-custom-schema-optional">(optional)</span>
-        </button>
-      </div>
-      <div v-if="showCustomSchema" class="ai-custom-schema-panel">
-        <p class="ai-custom-schema-hint">
-          Describe custom data to generate alongside the theme — in words or as a JSON skeleton:
-        </p>
-        <textarea
-          v-model="customSchema"
-          class="ai-custom-schema-textarea"
-          rows="3"
-          :disabled="!isConfigured || isGenerating"
-          :placeholder="customSchemaPlaceholder"
-        />
-      </div>
-      <div v-if="!isConfigured" class="status">
-        AI not configured. Add your API key to enable.
-      </div>
-      <div v-if="error" class="status error">
-        Error: {{ error.message }}
-      </div>
+        <span class="theme-label">{{ t.name }}</span>
+      </button>
     </div>
 
     <!-- Current Theme (all tokens) -->
     <div class="card theme-current-card">
       <div class="card-header">
-        <h3>Current Theme: {{ theme?.name ?? 'None' }}</h3>
+        <h3>Design tokens <span>{{ theme?.name ?? 'None' }}</span></h3>
         <div v-if="theme" class="card-actions">
           <button type="button" class="download-btn" @click="showViewJson = true">
             View JSON
@@ -455,7 +500,7 @@ const transitionEntries = computed(() =>
               <h4>Theme JSON</h4>
               <button type="button" class="json-modal-close" @click="showViewJson = false">Close</button>
             </div>
-            <pre class="json-modal-body">{{ themeExportData ? JSON.stringify(themeExportData, null, 2) : '' }}</pre>
+            <pre class="json-modal-body">{{ exportTheme(theme.id) }}</pre>
           </div>
         </div>
 
@@ -727,5 +772,5 @@ const transitionEntries = computed(() =>
         </div>
       </section>
     </div>
-  </div>
+  </main>
 </template>

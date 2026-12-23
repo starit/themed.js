@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Themed.js — Theme playground</title>
+</head>
+<body>
+  <main class="container">
+    <header class="masthead">
+      <div class="brand">themed.js</div>
+      <nav>
+        <a href="https://github.com/starit/themed.js#readme">Docs ↗</a>
+        <a href="https://github.com/starit/themed.js">GitHub</a>
+      </nav>
+    </header>
+    <section class="hero landing-hero">
+      <h1>Theme <em>playground</em></h1>
+      <p>
+        Describe a theme and see it applied instantly.
+        <span class="landing-config">
+          <span id="ai-setup-hint">Add an API key or connect the extension in</span>
+          <span id="model-badge" class="model-badge" hidden></span>
+          <button type="button" id="ai-open-config" aria-haspopup="dialog">AI Config</button>
+        </span>
+      </p>
+      <form class="ai-input-group" id="ai-prompt-form">
+        <input
+          type="text"
+          class="ai-input"
+          id="ai-prompt"
+          aria-label="Describe your theme"
+          placeholder="Try “A misty forest at dawn”"
+        />
+        <button class="ai-btn" id="ai-generate" type="submit" disabled>Generate with AI</button>
+      </form>
+      <div id="status" role="status"></div>
+    </section>
+    <dialog id="ai-config-dialog" aria-labelledby="ai-config-title">
+      <div class="card-header">
+        <h2 id="ai-config-title">AI Config</h2>
+        <form method="dialog"><button class="json-modal-close">Close</button></form>
+      </div>
+      <div id="ai-settings"></div>
+    </dialog>
+    <div class="section-title hero-actions">
+      <h2>Themes</h2>
+      <button type="button" class="shuffle">Shuffle theme</button>
+    </div>
+    <div class="theme-selector" id="theme-selector"></div>
+    <h2 class="section-title">Choose a demo</h2>
+    <nav class="frameworks" aria-label="Demos">
+      <a href="react/">
+        <svg viewBox="0 0 44 40" aria-hidden="true">
+          <circle cx="22" cy="20" r="4" fill="#11b5e6"/>
+          <g fill="none" stroke="#11b5e6" stroke-width="2">
+            <ellipse cx="22" cy="20" rx="21" ry="8"/>
+            <ellipse cx="22" cy="20" rx="21" ry="8" transform="rotate(60 22 20)"/>
+            <ellipse cx="22" cy="20" rx="21" ry="8" transform="rotate(120 22 20)"/>
+          </g>
+        </svg>
+        <span><strong>React</strong><small>@themed.js/react</small></span>
+      </a>
+      <a href="vue/">
+        <svg viewBox="0 0 40 35" aria-hidden="true">
+          <path fill="#42b883" d="M0 0h8l12 21L32 0h8L20 35Z"/>
+          <path fill="#35495e" d="M8 0h7l5 9 5-9h7L20 21Z"/>
+        </svg>
+        <span><strong>Vue</strong><small>@themed.js/vue</small></span>
+      </a>
+      <a href="vanilla/">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="4" fill="#f7df1e"/>
+          <text x="37" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="22" font-weight="bold">JS</text>
+        </svg>
+        <span><strong>Vanilla</strong><small>@themed.js/core</small></span>
+      </a>
+    </nav>
+  </main>
+  <script type="module">
+    import { createThemed } from '@themed.js/core';
+    import { setupGenerator } from './src/generator';
+    import { setupPicker } from './src/picker';
+
+    const themed = createThemed();
+    themed.init().then(() => {
+      setupPicker(themed);
+      setupGenerator(themed);
+    });
+
+    // The three dev servers run separately; Pages hosts them under the same origin.
+    if (import.meta.env.DEV) {
+      const ports = { react: 3001, vue: 3002, vanilla: location.port };
+      for (const link of document.querySelectorAll('.frameworks a')) {
+        const target = new URL('/', location.href);
+        target.port = ports[link.getAttribute('href').replace('/', '')];
+        link.href = target.href;
+      }
+    }
+  </script>
+</body>
+</html>

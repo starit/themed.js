@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTheme, useAITheme } from '@themed.js/react';
 import { type ThemedLLMProxy } from '@themed.js/core';
+import { Playground } from './Playground';
 
 type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
 const getExtension = () =>
@@ -20,19 +21,17 @@ const PROVIDERS = [
 
 function App() {
   return (
-    <div className="container">
-      <Header />
-      <ThemeSelector />
-      <AIConfigPanel />
-      <AIGenerator />
+    <Playground framework="React" generator={<AITools />}>
       <ColorPreview />
       <StyleDemo />
-    </div>
+    </Playground>
   );
 }
 
-function AIConfigPanel() {
+function AITools() {
   const { configureAI, isConfigured, modelInfo } = useAITheme();
+  const keyInput = useRef<HTMLInputElement>(null);
+  const providerSelect = useRef<HTMLSelectElement>(null);
   const [apiKey, setApiKey] = useState('');
   const [remember, setRemember] = useState(false);
 
@@ -131,7 +130,12 @@ function AIConfigPanel() {
     extensionInfo?.model,
   ].filter(Boolean);
 
-  return (
+  const openConfig = () => {
+    setExpanded(true);
+    requestAnimationFrame(() => (keyInput.current ?? providerSelect.current)?.focus());
+  };
+
+  const configPanel = (
     <div className="ai-config-section">
       {extensionInfo?.connected && (
         <div className="ai-extension-status">
@@ -147,6 +151,7 @@ function AIConfigPanel() {
       <button
         type="button"
         className="ai-config-toggle"
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
         {expanded ? '▼' : '▶'} AI Config{' '}
@@ -175,7 +180,9 @@ function AIConfigPanel() {
           )}
           <div className="ai-config-row">
             <select
+              ref={providerSelect}
               className="ai-config-select"
+              aria-label="AI provider"
               value={provider}
               onChange={(e) => setProvider(e.target.value as typeof provider)}
             >
@@ -187,6 +194,7 @@ function AIConfigPanel() {
             </select>
             {provider !== 'extension' && (
               <input
+                ref={keyInput}
                 type="text"
                 autoComplete="off"
                 className="ai-config-input ai-config-key-input"
@@ -227,35 +235,12 @@ function AIConfigPanel() {
       )}
     </div>
   );
-}
 
-function Header() {
   return (
     <>
-      <h1>Themed.js React Demo</h1>
-      <p>
-        A powerful theme management library with AI-powered theme generation.
-        Click the buttons below to switch themes, or describe a theme to generate with AI.
-      </p>
+      {configPanel}
+      <AIGenerator onOpenConfig={openConfig} />
     </>
-  );
-}
-
-function ThemeSelector() {
-  const { themes, theme, apply } = useTheme();
-
-  return (
-    <div className="theme-selector">
-      {themes.map((t) => (
-        <button
-          key={t.id}
-          className={`theme-btn ${t.id === theme?.id ? 'active' : ''}`}
-          onClick={() => apply(t.id)}
-        >
-          {t.name}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -273,14 +258,14 @@ function formatProviderName(provider: string): string {
   return names[provider] ?? provider;
 }
 
-function AIGenerator() {
+function AIGenerator({ onOpenConfig }: { onOpenConfig: () => void }) {
   const { generate, isGenerating, error, isConfigured, modelInfo } = useAITheme();
   const [prompt, setPrompt] = useState('');
   const [customSchema, setCustomSchema] = useState('');
   const [showCustomSchema, setShowCustomSchema] = useState(false);
 
   const handleGenerate = async () => {
-    if (!prompt.trim()) return;
+    if (!isConfigured || isGenerating || !prompt.trim()) return;
 
     try {
       const trimmed = customSchema.trim();
@@ -303,15 +288,23 @@ function AIGenerator() {
           </span>
         )}
       </div>
+      {!isConfigured && (
+        <p className="ai-setup-hint" id="ai-setup-hint">
+          You can draft your prompt now. To generate a theme, open{' '}
+          <button type="button" onClick={onOpenConfig}>AI Config</button>{' '}
+          and add an API key or connect the Chrome extension.
+        </p>
+      )}
       <div className="ai-input-group">
         <input
           type="text"
           className="ai-input"
+          aria-describedby={!isConfigured ? 'ai-setup-hint' : undefined}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleGenerate()}
           placeholder="Describe your theme (e.g., 'A warm autumn sunset theme')"
-          disabled={!isConfigured || isGenerating}
+          disabled={isGenerating}
         />
         <button
           className="ai-btn"
@@ -341,12 +334,9 @@ function AIGenerator() {
             value={customSchema}
             onChange={(e) => setCustomSchema(e.target.value)}
             placeholder={`Describe in words: "brand guide with name, tone, and use cases"\nOr provide a skeleton: { "brandName": "...", "tone": "..." }`}
-            disabled={!isConfigured || isGenerating}
+            disabled={isGenerating}
           />
         </div>
-      )}
-      {!isConfigured && (
-        <div className="status">AI not configured. Add your API key to enable.</div>
       )}
       {error && <div className="status error">Error: {error.message}</div>}
     </div>
@@ -478,7 +468,7 @@ function ColorPreview() {
   return (
     <div className="card theme-current-card">
       <div className="card-header">
-        <h3>Current Theme: {theme.name}</h3>
+        <h3>Design tokens <span>{theme.name}</span></h3>
         <div className="card-actions">
           <button
             type="button"
