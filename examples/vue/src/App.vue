@@ -2,13 +2,12 @@
 import { ref, watch, computed, nextTick, onMounted } from 'vue';
 import { useTheme, useAITheme } from '@themed.js/vue';
 import { type ThemedLLMProxy } from '@themed.js/core';
+import { AI_CONFIG_STORAGE_KEY, apiKeyError, readAIConfig } from '../../shared/aiConfig';
 import { palette, randomThemeId } from '../../shared/palettes';
 
 type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
 const getExtension = () =>
   typeof window !== 'undefined' ? (window as ThemedWindow).ThemedLLM : undefined;
-
-const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
 
 const PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
@@ -42,12 +41,8 @@ const provider = ref<(typeof PROVIDERS)[number]['value']>(
 );
 const remember = ref(false);
 
-// Start collapsed if extension is present or a saved config exists
-function initExpanded(): boolean {
-  if (extensionInfo.value?.connected) return false;
-  try { return !localStorage.getItem(AI_CONFIG_STORAGE_KEY); } catch { return true; }
-}
-const configExpanded = ref(initExpanded());
+const keyError = computed(() => apiKeyError(provider.value, apiKey.value));
+const configExpanded = ref(!extensionInfo.value?.connected);
 const keyInput = ref<HTMLInputElement | null>(null);
 const providerSelect = ref<HTMLSelectElement | null>(null);
 
@@ -63,35 +58,13 @@ onMounted(() => {
     configureAI({ provider: 'extension', timeout: 60000 });
     return;
   }
-  // Fall back to saved config
-  try {
-    const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-    if (saved) {
-      const { apiKey: key, provider: p } = JSON.parse(saved);
-      if (p === 'extension') {
-        provider.value = 'extension';
-        remember.value = true;
-        configureAI({ provider: 'extension', timeout: 60000 });
-        configExpanded.value = false;
-        return;
-      }
-      if (key) {
-        apiKey.value = key;
-        provider.value = p || 'openai';
-        remember.value = true;
-        configureAI({
-          provider: p || 'openai',
-          apiKey: key,
-          timeout: 60000,
-        });
-        configExpanded.value = false;
-        return;
-      }
-    }
-  } catch {
-    // Ignore
-  }
-  configExpanded.value = true;
+  const saved = readAIConfig();
+  if (!saved) return;
+  provider.value = saved.provider;
+  apiKey.value = saved.apiKey ?? '';
+  remember.value = true;
+  configureAI({ ...saved, timeout: 60000 });
+  configExpanded.value = false;
 });
 
 const handleSaveConfig = () => {
@@ -106,7 +79,7 @@ const handleSaveConfig = () => {
     configExpanded.value = false;
     return;
   }
-  if (!apiKey.value.trim()) return;
+  if (keyError.value) return;
   configureAI({
     provider: provider.value,
     apiKey: apiKey.value.trim(),
@@ -360,7 +333,10 @@ const transitionEntries = computed(() =>
               v-if="provider !== 'extension'"
               ref="keyInput"
               v-model="apiKey"
-              type="text"
+              type="password"
+              aria-label="API key"
+              aria-describedby="ai-key-error"
+              :aria-invalid="!!apiKey && !!keyError"
               autocomplete="off"
               spellcheck="false"
               class="ai-config-input ai-config-key-input"
@@ -368,6 +344,7 @@ const transitionEntries = computed(() =>
               @keydown.enter="handleSaveConfig"
             />
           </div>
+          <p id="ai-key-error" class="ai-key-error" aria-live="polite">{{ apiKey && keyError }}</p>
           <div class="ai-config-actions">
             <label class="ai-config-remember">
               <input v-model="remember" type="checkbox" />
@@ -385,7 +362,7 @@ const transitionEntries = computed(() =>
               <button
                 type="button"
                 class="ai-config-btn"
-                :disabled="provider !== 'extension' && !apiKey.trim()"
+                :disabled="!!keyError"
                 @click="handleSaveConfig"
               >
                 Save

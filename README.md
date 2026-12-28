@@ -1,36 +1,48 @@
-# Themed.js
+<p align="center">
+  <img src="./assets/themed.svg" width="88" height="88" alt="Themed.js logo">
+</p>
 
-[![npm version](https://img.shields.io/npm/v/@themed.js/core.svg)](https://www.npmjs.com/package/@themed.js/core)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+<h1 align="center">Themed.js</h1>
 
-**[Demo →](https://starit.me/themed.js)**
+<p align="center">
+  Generate themes from natural language and apply them as CSS variables.<br>
+  For vanilla JavaScript, React, and Vue.
+</p>
 
-**AI-generated themes for modern frontends.**
+<p align="center">
+  <a href="https://www.npmjs.com/package/@themed.js/core"><img src="https://img.shields.io/npm/v/@themed.js/core.svg?label=%40themed.js%2Fcore" alt="@themed.js/core on npm"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+</p>
 
-Themed.js lets users generate personalized frontend themes from natural language prompts.
+<p align="center">
+  <strong><a href="https://starit.me/themed.js/">Try the playground</a></strong> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#ai-providers">AI providers</a> ·
+  <a href="#api-reference">API reference</a> ·
+  <a href="./examples/next/README.md">Next.js example</a>
+</p>
 
 ## Features
 
-- **Framework Agnostic** — vanilla JS, React, Vue
-- **AI Generation** — describe a theme in plain text; supports OpenAI, Claude, Gemini, Groq, DeepSeek, Moonshot, and a Chrome extension proxy
-- **Custom Structured Data** — attach arbitrary JSON to any theme; AI can generate it alongside tokens
-- **CSS Variables** — all tokens injected as `--themed-*` custom properties
-- **Built-in Themes** — 8 themes included
-- **TypeScript** — full type definitions across all packages
-- **Persistent** — localStorage and IndexedDB, configurable
-- **WCAG** — built-in and AI-generated themes target AA (4.5:1) for primary and secondary text on page and surface backgrounds, and inverse text on primary buttons
+- **AI generation** — describe a new theme or adjust an existing one. Optionally generate [structured data](#custom-structured-data) alongside the design tokens.
+- **Design tokens** — switch between [eight built-in themes](#built-in-themes) or define your own. Use `--themed-*` variables for colors, typography, spacing, radius, shadows, and transitions.
+- **Persistence** — restore the last selection with localStorage, store theme data in IndexedDB, or disable storage. [Import and export themes](#theme-export--import) as JSON.
+- **Server rendering** — [render the initial CSS](#server-side-rendering-ssr) before the client initializes.
+- **Contrast** — built-in and AI-generated themes target a 4.5:1 ratio for primary and secondary text on page and surface backgrounds, and for inverse text on primary buttons.
 
 ## Packages
 
 | Package | Description |
 |---------|-------------|
-| `@themed.js/core` | Core library with theme management, AI integration, and storage |
-| `@themed.js/react` | React bindings with hooks and context provider |
-| `@themed.js/vue` | Vue 3 bindings with composables and plugin |
+| [`@themed.js/core`](./packages/core/README.md) | TypeScript theme manager, AI providers, and storage. No runtime dependencies. |
+| [`@themed.js/react`](./packages/react/README.md) | React 18+ provider, hooks, and `ThemeScript` |
+| [`@themed.js/vue`](./packages/vue/README.md) | Vue 3.4+ plugin and composables |
 
 ## Quick Start
 
 ### Installation
+
+Choose one setup. Built-in themes work without an API key.
 
 ```bash
 # Core only (vanilla JS)
@@ -45,81 +57,83 @@ pnpm add @themed.js/core @themed.js/vue
 
 ### Vanilla JavaScript
 
-```typescript
+```js
 import { createThemed } from '@themed.js/core';
 
-const themed = createThemed({
-  defaultTheme: 'light',
-  ai: {
-    provider: 'openai',
-    apiKey: 'sk-xxx',
-  },
-});
-
+const themed = createThemed({ defaultTheme: 'light' });
 await themed.init();
-
-// Switch themes
-themed.apply('dark');
-
-// Generate AI theme
-const theme = await themed.generate('A warm autumn sunset theme');
-
-// Generate with custom structured data
-const theme2 = await themed.generate('A corporate blue theme', {
-  customSchema: 'Brand guidelines with name, tone of voice, and target audience',
-});
-// theme2.custom → { "brandName": "...", "tone": "...", "audience": "..." }
+await themed.apply('ocean');
 ```
+
+`init()` restores a saved selection when available. `apply()` switches themes and updates the CSS variables on `:root` by default.
+
+```css
+body {
+  background: var(--themed-color-background);
+  color: var(--themed-color-text-primary);
+}
+```
+
+### Generate a theme with AI
+
+With the [Chrome extension proxy](#using-the-chrome-extension-proxy) installed and configured, use the same manager in the browser:
+
+```js
+themed.configureAI({ provider: 'extension' });
+const theme = await themed.generate('A misty forest at dawn with warm amber accents');
+```
+
+`generate()` registers, applies, and saves the theme by default. To use your own provider key, keep it on the server. See the [Next.js example](./examples/next/README.md) for a working API route.
 
 ### React
 
 ```tsx
-import { ThemeProvider, useTheme, useAITheme } from '@themed.js/react';
+import { ThemeProvider, useTheme } from '@themed.js/react';
 
-function App() {
+export default function App() {
   return (
-    <ThemeProvider
-      defaultTheme="light"
-      ai={{ provider: 'openai', apiKey: 'sk-xxx' }}
-    >
-      <MyApp />
+    <ThemeProvider defaultTheme="light">
+      <ThemeSwitcher />
     </ThemeProvider>
   );
 }
 
 function ThemeSwitcher() {
-  const { themes, apply } = useTheme();
-  const { generate, isGenerating } = useAITheme();
+  const { theme, themes, apply } = useTheme();
 
-  return (
-    <div>
-      {themes.map(t => (
-        <button key={t.id} onClick={() => apply(t.id)}>
-          {t.name}
-        </button>
-      ))}
-      <button onClick={() => generate('Ocean sunset')}>
-        AI Generate
-      </button>
-    </div>
-  );
+  return themes.map(t => (
+    <button type="button" key={t.id} aria-pressed={theme?.id === t.id} onClick={() => apply(t.id)}>
+      {t.name}
+    </button>
+  ));
 }
 ```
 
 ### Vue 3
 
-```vue
-<script setup>
-import { useTheme, useAITheme } from '@themed.js/vue';
+```typescript
+// main.ts
+import { createApp } from 'vue';
+import { themedPlugin } from '@themed.js/vue';
+import App from './App.vue';
 
-const { themes, apply } = useTheme();
-const { generate, isGenerating } = useAITheme();
+createApp(App).use(themedPlugin, { defaultTheme: 'light' }).mount('#app');
+```
+
+```vue
+<!-- App.vue -->
+<script setup>
+import { useTheme } from '@themed.js/vue';
+
+const { theme, themes, apply } = useTheme();
 </script>
 
 <template>
   <button
     v-for="t in themes"
     :key="t.id"
+    type="button"
+    :aria-pressed="theme?.id === t.id"
     @click="apply(t.id)"
   >
     {{ t.name }}
@@ -127,17 +141,7 @@ const { generate, isGenerating } = useAITheme();
 </template>
 ```
 
-```typescript
-// main.ts
-import { createApp } from 'vue';
-import { themedPlugin } from '@themed.js/vue';
-
-const app = createApp(App);
-app.use(themedPlugin, {
-  defaultTheme: 'light',
-  ai: { provider: 'openai', apiKey: 'sk-xxx' },
-});
-```
+Both bindings expose `useAITheme()` for generation and adjustments. See [React hooks](#react-hooks) and [Vue composables](#vue-composables).
 
 ## Using CSS Variables
 
@@ -163,7 +167,7 @@ Themes have an optional `custom` field — an arbitrary JSON object persisted th
 
 ```typescript
 // Vanilla
-themed.updateThemeCustom('my-theme', {
+themed.updateThemeCustom('ocean', {
   brandName: 'Acme Corp',
   tone: 'professional',
   audience: 'enterprise',
@@ -171,34 +175,47 @@ themed.updateThemeCustom('my-theme', {
 ```
 
 ```tsx
-// React
-const { theme, updateThemeCustom } = useTheme();
+import { useTheme } from '@themed.js/react';
 
-function attach() {
-  if (theme) updateThemeCustom(theme.id, { brandName: 'Acme', tone: 'friendly' });
+function AttachBrand() {
+  const { theme, updateThemeCustom } = useTheme();
+  if (!theme) return null;
+  return (
+    <button type="button" onClick={() => updateThemeCustom(theme.id, { brandName: 'Acme' })}>
+      Attach brand
+    </button>
+  );
 }
 ```
 
 ```vue
 <!-- Vue -->
 <script setup>
+import { useTheme } from '@themed.js/vue';
+
 const { theme, updateThemeCustom } = useTheme();
 
 function attach(custom) {
   if (theme.value) updateThemeCustom(theme.value.id, custom);
 }
 </script>
+
+<template>
+  <button type="button" :disabled="!theme" @click="attach({ brandName: 'Acme' })">
+    Attach brand
+  </button>
+</template>
 ```
 
 ### Create a theme with custom data
 
 ```typescript
-import { createTheme } from '@themed.js/core';
+import { createTheme, lightTheme } from '@themed.js/core';
 
 const theme = createTheme({
   id: 'brand',
   name: 'Brand Theme',
-  tokens: { /* ... */ },
+  tokens: lightTheme.tokens,
   custom: {
     brandName: 'Acme Corp',
     primaryUsage: 'Marketing site',
@@ -221,8 +238,8 @@ const theme2 = await themed.generate('A dark fintech theme', {
   customSchema: '{ "brandName": "...", "tone": "...", "audience": "..." }',
 });
 
-console.log(theme.custom);
-// { "brandName": "...", "tone": "...", "audience": "...", ... }
+console.log(theme2.custom);
+// Example: { brandName: 'Ledger', tone: 'Precise', audience: 'Finance teams' }
 ```
 
 `updateThemeCustom()` refreshes React and Vue consumers without switching themes. By default, edits are saved even for inactive themes. When a saved ID matches an app-provided or built-in theme, the current definition keeps its tokens and restores the saved `custom` data.
@@ -235,10 +252,10 @@ With automatic saving enabled, `unregister()` also removes the saved copy and cl
 
 ```typescript
 // Single theme → JSON string
-const json = themed.exportTheme('midnight-ocean');
+const json = themed.exportTheme('midnight');
 
 // Multiple themes → bundle JSON ({ version, exportedAt, themes })
-const bundle = themed.exportThemes(['light', 'dark', 'midnight-ocean']);
+const bundle = themed.exportThemes(['light', 'dark', 'midnight']);
 
 // All registered themes
 const all = themed.exportThemes();
@@ -247,9 +264,9 @@ const all = themed.exportThemes();
 In the browser you can trigger a file download:
 
 ```typescript
-const blob = new Blob([themed.exportTheme('midnight-ocean')], { type: 'application/json' });
+const blob = new Blob([json], { type: 'application/json' });
 const url = URL.createObjectURL(blob);
-const a = Object.assign(document.createElement('a'), { href: url, download: 'midnight-ocean.json' });
+const a = Object.assign(document.createElement('a'), { href: url, download: 'midnight.json' });
 a.click();
 URL.revokeObjectURL(url);
 ```
@@ -261,12 +278,13 @@ URL.revokeObjectURL(url);
 const theme = themed.importTheme(json);
 
 // Bundle produced by exportThemes(), or a plain JSON array of themes
-const themes = themed.importThemes(bundleJson);
+const themes = themed.importThemes(bundle);
 
-// File input example
-input.addEventListener('change', async () => {
-  const text = await input.files[0].text();
-  themed.importThemes(text);
+// Load a bundle from <input type="file" id="themes">
+const input = document.querySelector<HTMLInputElement>('#themes');
+input?.addEventListener('change', async () => {
+  const file = input.files?.[0];
+  if (file) themed.importThemes(await file.text());
 });
 ```
 
@@ -281,10 +299,10 @@ CSS injection is a no-op on the server (no `document`). Use the SSR utilities to
 ### React — `ThemeScript`
 
 ```tsx
-// app/layout.tsx (Next.js App Router)
+import type { ReactNode } from 'react';
 import { ThemeScript, ThemeProvider } from '@themed.js/react';
 
-export default function RootLayout({ children }) {
+export default function Document({ children }: { children: ReactNode }) {
   return (
     <html>
       <head>
@@ -298,11 +316,13 @@ export default function RootLayout({ children }) {
 }
 ```
 
+For the Next.js App Router, see the [server layout](./examples/next/src/app/layout.tsx) and [client provider](./examples/next/src/app/page.tsx).
+
 ### Vue / Nuxt — `getSSRStyles`
 
 ```typescript
 // plugins/themed.server.ts
-import { getSSRStyles, builtinThemes } from '@themed.js/vue';
+import { getSSRStyles, builtinThemes } from '@themed.js/core';
 
 export default defineNuxtPlugin(() => {
   useHead({
@@ -324,67 +344,46 @@ const css = getSSRStyles('light', builtinThemes);
 
 ## Built-in Themes
 
-Light · Dark · Ocean · Forest · Sunset · Midnight · Rose · Cyberpunk
+Pass one of these IDs to `apply()` or `defaultTheme`:
+
+`light` · `dark` · `ocean` · `forest` · `sunset` · `midnight` · `rose` · `cyberpunk`
 
 ## AI Providers
 
-Omit `model` to use the provider default. Import `defaultAIModels` from `@themed.js/core` to list the defaults, or use `themed.getAIConfig()` to see the resolved provider and model. Explicit model IDs take precedence.
+Choose a provider with `ai.provider`. If you omit `model`, Themed.js uses the [defaults defined in core](./packages/core/src/types/options.ts). Pass an explicit model ID to override the default.
+
+| Provider | `provider` | Default model |
+|----------|------------|---------------|
+| OpenAI | `openai` | `gpt-6-luna` |
+| Anthropic Claude | `claude` | `claude-sonnet-5-5` |
+| Google Gemini | `gemini` | `gemini-4-hydrogen` |
+| Groq | `groq` | `openai/gpt-oss-120b` |
+| Moonshot (Kimi) | `moonshot` | `kimi-k3.1-pro` |
+| DeepSeek | `deepseek` | `deepseek-flash` |
+
+Import `defaultAIModels` from `@themed.js/core` to read the defaults for your installed version. `themed.getAIConfig()` returns the configured provider and model, or `null` if AI is not configured.
+
+### Server-side generation
 
 ```typescript
-// OpenAI
-ai: {
-  provider: 'openai',
-  apiKey: 'sk-xxx',
-  model: 'gpt-6-luna', // default; alternatives: gpt-6.1-terra, gpt-6.2-sol, gpt-6.3-astra
-}
+// Node.js — do not bundle your provider key into client code.
+import { createThemed } from '@themed.js/core';
 
-// Claude
-ai: {
-  provider: 'claude',
-  apiKey: 'sk-xxx',
-  model: 'claude-sonnet-5-5', // default; alternatives: claude-haiku-5-5, claude-opus-5-5, claude-fable-5-2
-}
+const apiKey = process.env.AI_API_KEY;
+if (!apiKey) throw new Error('Set AI_API_KEY on the server');
 
-// Google Gemini
-ai: {
-  provider: 'gemini',
-  apiKey: 'xxx', // from Google AI Studio
-  model: 'gemini-4-hydrogen', // default; alternatives: gemini-4-neon, gemini-4-carbon
-}
+const themed = createThemed({
+  ai: { provider: 'openai', apiKey },
+  storage: { type: 'none' },
+});
 
-// Groq
-ai: {
-  provider: 'groq',
-  apiKey: 'gsk_xxx', // from console.groq.com
-  model: 'openai/gpt-oss-120b', // default; alternative: openai/gpt-oss-20b
-}
+const theme = await themed.generate('A quiet reading room at dusk', { autoApply: false });
+```
 
-// Moonshot/Kimi
-ai: {
-  provider: 'moonshot',
-  apiKey: 'xxx', // from platform.kimi.ai
-  model: 'kimi-k3.1-pro', // default; alternatives: kimi-k3.1-pro-highspeed, kimi-k3
-  baseURL: 'https://api.moonshot.cn/v1', // optional: use .cn for China
-}
+Set `baseURL` for a regional endpoint such as `https://api.moonshot.cn/v1`. For an OpenAI-compatible endpoint, use `custom` instead:
 
-// DeepSeek
-ai: {
-  provider: 'deepseek',
-  apiKey: 'xxx', // from platform.deepseek.com
-  model: 'deepseek-flash', // default; alternative: deepseek-v4-pro
-}
-
-// Custom endpoint
-ai: {
-  provider: 'custom',
-  endpoint: 'https://your-api.com/generate',
-  apiKey: 'xxx', // optional
-}
-
-// Chrome extension proxy — no API key in the page (see below)
-ai: {
-  provider: 'extension',
-}
+```typescript
+themed.configureAI({ provider: 'custom', endpoint: 'https://example.com/v1/chat/completions' });
 ```
 
 ### Using the Chrome Extension Proxy
@@ -423,18 +422,19 @@ Install it or load it unpacked, then refresh the page.
 
 ### ThemeManager
 
+These are individual API calls, not a sequence to run in order.
+
 ```typescript
 const themed = createThemed(options);
 
 // Lifecycle
 await themed.init();
-themed.destroy();
 
 // Theme management
 themed.register(theme);               // Register a theme
 themed.registerMany([...themes]);     // Register multiple themes
 themed.unregister(themeId);          // Remove a theme → returns boolean (false if not found)
-themed.apply(themeId);               // Apply a theme by ID
+await themed.apply(themeId);         // Apply a theme by ID
 themed.getActive();                  // Get the currently active Theme
 themed.get(themeId);                 // Get a theme by ID
 themed.getAll();                     // Get all registered themes
@@ -445,7 +445,7 @@ themed.updateThemeCustom(themeId, custom);  // Set custom data on a theme
 // React and Vue refresh automatically; no need to reapply the theme.
 
 // AI generation
-await themed.generate(prompt, options?);   // Generate a theme from a text prompt
+await themed.generate(prompt, generateOptions); // Second argument is optional
 // options.customSchema  — natural language or JSON skeleton for custom data to co-generate
 // options.autoApply    — auto-apply after generation (default: true)
 // options.autoSave     — auto-save to storage after generation (default: true)
@@ -453,7 +453,7 @@ await themed.generate(prompt, options?);   // Generate a theme from a text promp
 
 // Export / Import
 themed.exportTheme(themeId)           // → JSON string (single theme)
-themed.exportThemes(themeIds?)        // → JSON string ({ version, exportedAt, themes })
+themed.exportThemes(themeIds)         // Omit themeIds to export all registered themes
 themed.importTheme(json)              // parse + validate + register, returns Theme
 themed.importThemes(json)             // accepts bundle or plain array, returns Theme[]
 
@@ -469,10 +469,13 @@ themed.on('theme:unregistered', ({ themeId }) => {});
 themed.on('theme:generating',   ({ prompt }) => {});
 themed.on('theme:generated',    ({ theme, prompt, duration }) => {});
 themed.on('theme:error',        ({ error, context }) => {});
-themed.on('storage:saved',      ({ key }) => {});
-themed.on('storage:loaded',     ({ key, value }) => {});
 themed.off(event, handler);
+
+// Clean up when the manager is no longer needed
+themed.destroy();
 ```
+
+See the [event contract](./docs/EVENTS.md) for payloads, timing, and storage event support.
 
 ### Theme Type
 
@@ -664,9 +667,9 @@ The repo includes a workflow that builds the React, Vue, and Vanilla examples an
 3. **Open the site**  
    After deployment, the site is at:  
    **https://\<your-username\>.github.io/themed.js/**  
-   - Generate a theme or pick a preset on the landing page, then open the [React](https://starit.github.io/themed.js/react/), [Vue](https://starit.github.io/themed.js/vue/), or [Vanilla](https://starit.github.io/themed.js/vanilla/) demo to inspect the design tokens. On Pages, the demos share your theme selection through local storage.
+   - Generate a theme or pick a preset on the landing page, then open the React, Vue, or Vanilla demo to inspect the design tokens. On Pages, the demos share your theme selection through local storage.
 
-Use **AI Config** on the landing page to connect a provider or the Chrome extension. Enter a description and click **Generate with AI** to apply the result immediately. API keys are not embedded in the Pages build.
+Use **AI Config** to connect a provider or the Chrome extension. The demos check key format locally, not whether the provider accepts the key. Select **Remember** only if you want the key saved in this browser's localStorage. No API keys are embedded in the Pages build.
 
 ## Development
 
@@ -734,4 +737,4 @@ Skills are in [`skills/`](./skills/). Discovery via [`skills/index.json`](./skil
 
 ## License
 
-MIT
+[MIT](./LICENSE)

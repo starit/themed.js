@@ -1,8 +1,11 @@
-import type { ThemeManager, ThemedLLMProxy, defaultAIModels } from '@themed.js/core';
+import type { ThemeManager, ThemedLLMProxy } from '@themed.js/core';
+import {
+  type DemoProvider as Provider,
+  apiKeyError,
+  readAIConfig,
+  AI_CONFIG_STORAGE_KEY as storageKey,
+} from '../../shared/aiConfig';
 import configForm from './ai-config.html?raw';
-
-const storageKey = 'themed-demo-ai-config';
-type Provider = keyof typeof defaultAIModels | 'extension';
 
 function configure(themed: ThemeManager, provider: Provider, apiKey: string) {
   if (provider === 'extension') {
@@ -27,16 +30,10 @@ function restoreConfig(themed: ThemeManager) {
     return false;
   }
 
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (!saved) return false;
-    const { provider = 'openai', apiKey } = JSON.parse(saved);
-    if (provider !== 'extension' && !apiKey) return false;
-    configure(themed, provider, apiKey);
-    return true;
-  } catch {
-    return false;
-  }
+  const saved = readAIConfig();
+  if (!saved) return false;
+  configure(themed, saved.provider, saved.apiKey ?? '');
+  return true;
 }
 
 // The landing page uses a dialog; the Vanilla example keeps its inline settings.
@@ -47,6 +44,7 @@ export function setupGenerator(themed: ThemeManager) {
   const toggle = document.getElementById('ai-config-toggle');
   const provider = document.querySelector<HTMLSelectElement>('#ai-config-provider')!;
   const key = document.querySelector<HTMLInputElement>('#ai-config-key')!;
+  const keyError = document.getElementById('ai-key-error')!;
   const remember = document.querySelector<HTMLInputElement>('#ai-config-remember')!;
   const save = document.querySelector<HTMLButtonElement>('#ai-config-save')!;
   const clear = document.getElementById('ai-config-clear')!;
@@ -69,7 +67,10 @@ export function setupGenerator(themed: ThemeManager) {
     key.hidden = isExtension;
     document.getElementById('ai-config-hint')!.hidden = isExtension;
     document.getElementById('ai-extension-info')!.hidden = !isExtension;
-    save.disabled = !isExtension && !key.value.trim();
+    const error = apiKeyError(provider.value as Provider, key.value);
+    keyError.textContent = key.value ? error : '';
+    key.setAttribute('aria-invalid', String(!!keyError.textContent));
+    save.disabled = !!error;
   }
 
   function updateControls() {
@@ -112,6 +113,7 @@ export function setupGenerator(themed: ThemeManager) {
   });
   document.getElementById('ai-config-form')!.addEventListener('submit', (event) => {
     event.preventDefault();
+    updateFields();
     if (save.disabled) return;
     const selected = provider.value as Provider;
     const apiKey = selected === 'extension' ? undefined : key.value.trim();

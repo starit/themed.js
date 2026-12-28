@@ -58,7 +58,7 @@ button:active:not(:disabled), .frameworks a:active { transform: translateY(1px);
   content: "";
   width: 34px;
   height: 34px;
-  background: url("./bloom.svg") center / contain no-repeat;
+  background: url("../../assets/themed.svg") center / contain no-repeat;
 }
 .brand span {
   margin-left: 5px;
@@ -284,7 +284,12 @@ h1 em {
 .ai-custom-schema-hint, .status, #status, .custom-structure-hint, .ai-extension-status,
 .model-badge, .server-badge { font-size: 13px; color: var(--muted); }
 .ai-config-row, .ai-input-group { display: flex; gap: 10px; margin: 12px 0; }
-.ai-config-key-input { -webkit-text-security: disc; }
+.ai-config-key-input[aria-invalid="true"] { border-color: var(--themed-color-error); }
+.ai-key-error:not(:empty) {
+  margin: -4px 0 12px;
+  color: color-mix(in srgb, var(--themed-color-error) 42%, var(--ink));
+  font-size: 13px;
+}
 .ai-extension-status { margin-bottom: 8px; }
 .ai-extension-status[hidden] { display: none; }
 .ai-extension-status-dot { width: 8px; height: 8px; background: var(--themed-color-success); border-radius: 50%; }

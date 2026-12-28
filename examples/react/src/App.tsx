@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTheme, useAITheme } from '@themed.js/react';
 import { type ThemedLLMProxy } from '@themed.js/core';
+import { AI_CONFIG_STORAGE_KEY, apiKeyError, readAIConfig } from '../../shared/aiConfig';
 import { Playground } from './Playground';
 
 type ThemedWindow = Window & typeof globalThis & { ThemedLLM?: ThemedLLMProxy };
 const getExtension = () =>
   typeof window !== 'undefined' ? (window as ThemedWindow).ThemedLLM : undefined;
-
-const AI_CONFIG_STORAGE_KEY = 'themed-demo-ai-config';
 
 const PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
@@ -52,10 +51,8 @@ function AITools() {
     extensionInfo?.connected ? 'extension' : 'openai'
   );
 
-  const [expanded, setExpanded] = useState(() => {
-    if (extensionInfo?.connected) return false;
-    try { return !localStorage.getItem(AI_CONFIG_STORAGE_KEY); } catch { return !isConfigured; }
-  });
+  const [expanded, setExpanded] = useState(!extensionInfo?.connected && !isConfigured);
+  const keyError = apiKeyError(provider, apiKey);
 
   // Configure AI on mount: extension has priority over saved localStorage config
   useEffect(() => {
@@ -63,31 +60,13 @@ function AITools() {
       configureAI({ provider: 'extension', timeout: 60000 });
       return;
     }
-    // Fall back to saved config
-    try {
-      const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-      if (saved) {
-        const { apiKey: key, provider: p } = JSON.parse(saved);
-        if (p === 'extension') {
-          setProvider('extension');
-          setRemember(true);
-          configureAI({ provider: 'extension', timeout: 60000 });
-          return;
-        }
-        if (key) {
-          setApiKey(key);
-          setProvider(p || 'openai');
-          setRemember(true);
-          configureAI({
-            provider: p || 'openai',
-            apiKey: key,
-            timeout: 60000,
-          });
-        }
-      }
-    } catch {
-      // Ignore
-    }
+    const saved = readAIConfig();
+    if (!saved) return;
+    setProvider(saved.provider);
+    setApiKey(saved.apiKey ?? '');
+    setRemember(true);
+    configureAI({ ...saved, timeout: 60000 });
+    setExpanded(false);
   }, []);
 
   const handleSave = () => {
@@ -102,7 +81,7 @@ function AITools() {
       setExpanded(false);
       return;
     }
-    if (!apiKey.trim()) return;
+    if (keyError) return;
     configureAI({
       provider,
       apiKey: apiKey.trim(),
@@ -195,7 +174,10 @@ function AITools() {
             {provider !== 'extension' && (
               <input
                 ref={keyInput}
-                type="text"
+                type="password"
+                aria-label="API key"
+                aria-describedby="ai-key-error"
+                aria-invalid={!!apiKey && !!keyError}
                 autoComplete="off"
                 className="ai-config-input ai-config-key-input"
                 placeholder="API Key"
@@ -206,6 +188,7 @@ function AITools() {
               />
             )}
           </div>
+          <p id="ai-key-error" className="ai-key-error" aria-live="polite">{apiKey && keyError}</p>
           <div className="ai-config-actions">
             <label className="ai-config-remember">
               <input
@@ -225,7 +208,7 @@ function AITools() {
                 type="button"
                 className="ai-config-btn"
                 onClick={handleSave}
-                disabled={provider !== 'extension' && !apiKey.trim()}
+                disabled={!!keyError}
               >
                 Save
               </button>
