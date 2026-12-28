@@ -1,6 +1,6 @@
 {
   "name": "@themed.js/vue",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Vue bindings for Themed.js",
   "type": "module",
   "main": "./dist/index.cjs",
